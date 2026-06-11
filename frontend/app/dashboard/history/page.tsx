@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { History } from "lucide-react";
+import { GitCompare, History } from "lucide-react";
 import { apiFetchJson } from "@/lib/api/backend";
 import type { HistoryItem, HistoryListResponse } from "@/lib/api/types";
 import { SeverityBadges } from "@/components/shared/severity-badges";
@@ -69,15 +69,23 @@ export default function HistoryPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 p-6">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <History className="size-5" />
-            Scan history
-          </CardTitle>
-          <CardDescription>
-            Review your previous security test runs. Full reports are loaded on
-            demand.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <History className="size-5" />
+              Scan history
+            </CardTitle>
+            <CardDescription>
+              Review your previous security test runs. Full reports are loaded on
+              demand.
+            </CardDescription>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/history/compare">
+              <GitCompare className="mr-1 size-4" />
+              Compare scans
+            </Link>
+          </Button>
         </CardHeader>
         <CardContent>
           {loading && (

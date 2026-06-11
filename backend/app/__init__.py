@@ -7,6 +7,7 @@ from flask_cors import CORS
 
 from app.config import load_settings
 from app.db import init_supabase
+from app.routes.ci import ci_bp
 from app.routes.history import history_bp
 from app.routes.report import report_bp
 from app.routes.scan import scan_bp
@@ -65,6 +66,7 @@ def create_app() -> Flask:
 
     app.register_blueprint(upload_bp)
     app.register_blueprint(scan_bp)
+    app.register_blueprint(ci_bp)
     app.register_blueprint(report_bp)
     app.register_blueprint(history_bp)
 

@@ -3,3 +3,5 @@ flask-cors
 python-dotenv
 PyJWT[crypto]
 supabase
+PyYAML
+httpx

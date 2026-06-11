@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import logging
-import time
-import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 from urllib.parse import urlparse
 
@@ -11,67 +8,12 @@ from flask import Blueprint, current_app, jsonify, request
 
 from app.auth import current_user_id, require_auth
 from app.db import get_supabase
-from app.services import get_generator
-from app.storage import save_report
-from app.services.classifier import classify_results
-from app.services.docker_runner import run_security_tests
-from app.services.rate_limit import append_rate_limit_cases, parse_burst_size
-from app.services.risk_engine import score_endpoints
+from app.services.rate_limit import parse_burst_size
+from app.services.scan_pipeline import execute_scan
 
 
 scan_bp = Blueprint("scan", __name__, url_prefix="/api")
 log = logging.getLogger("app.scan")
-
-
-# risk_engine emits "MED" but TestCaseGenerator expects "MEDIUM". Map at the
-# call site so we don't have to touch risk_engine or any frontend that already
-# reads the existing labels.
-_RISK_LABEL_FOR_GENERATOR = {"HIGH": "HIGH", "MED": "MEDIUM", "LOW": "LOW"}
-
-
-def _short(s: Any, limit: int = 80) -> str:
-    text = str(s).replace("\n", " ")
-    return text if len(text) <= limit else text[:limit] + f"…(+{len(text)-limit})"
-
-
-def _generate_test_cases(scored_endpoints: list[dict]) -> list[dict]:
-    """Attach `test_cases` (list of dicts) to each scored endpoint using the
-    CodeT5+ generator. If the generator is unavailable or fails for a given
-    endpoint, the endpoint still passes through with an empty test_cases list.
-    """
-    gen = get_generator()
-    if gen is None:
-        log.warning("generator unavailable; every endpoint will get empty test_cases")
-    enriched: list[dict] = []
-    for ep_index, ep in enumerate(scored_endpoints):
-        method = str(ep.get("method", "GET"))
-        path = str(ep.get("path", "/"))
-        risk_label = _RISK_LABEL_FOR_GENERATOR.get(str(ep.get("risk", "")).upper(), "LOW")
-        log.info("e%d: scoring %s %s -> %s", ep_index, method, path, ep.get("risk"))
-
-        test_cases: list[dict] = []
-        if gen is not None:
-            t0 = time.perf_counter()
-            try:
-                test_cases = gen.generate(method=method, path=path, risk_level=risk_label)
-            except Exception:
-                log.exception("e%d: generator failed for %s %s", ep_index, method, path)
-                test_cases = []
-            dt = time.perf_counter() - t0
-            log.info(
-                "e%d: generated %d cases for %s %s (risk=%s) in %.2fs",
-                ep_index, len(test_cases), method, path, risk_label, dt,
-            )
-            for i, c in enumerate(test_cases):
-                log.info(
-                    "e%d.c%d: %s @ %s  payload=%s",
-                    ep_index, i,
-                    c.get("attack_type"),
-                    c.get("injection_point"),
-                    _short(c.get("payload"), 100),
-                )
-        enriched.append({**ep, "test_cases": test_cases})
-    return enriched
 
 
 def _json_response(success: bool, data: Any = None, error: Optional[str] = None, status: int = 200):
@@ -198,78 +140,20 @@ def trigger_scan():
             check_rate_limiting,
             burst_size,
         )
-        scan_t0 = time.perf_counter()
-
-        risks = score_endpoints(endpoints)
-        log.info("risk counts: %s", risks.get("counts"))
-
-        # CodeT5+ test-case generation sits between the rule-based risk
-        # engine and the docker runner. Each scored endpoint is enriched
-        # with a `test_cases` list before being handed off. We write the
-        # enriched list back into risks["endpoints"] so it persists inside
-        # the existing `risks` jsonb column (no schema change needed).
-        enriched_endpoints = _generate_test_cases(risks.get("endpoints", []))
-        enriched_endpoints = append_rate_limit_cases(
-            enriched_endpoints,
-            enabled=check_rate_limiting,
-            burst_size=burst_size,
-        )
-        risks["endpoints"] = enriched_endpoints
-        test_cases_total = sum(len(ep.get("test_cases") or []) for ep in enriched_endpoints)
-        log.info("generation done: %d test cases across %d endpoints", test_cases_total, len(enriched_endpoints))
-
-        raw_results = run_security_tests(endpoints=enriched_endpoints, risks=risks, auth=bearer_auth)
-        classified = classify_results(raw_results)
-        classified_meta = classified.get("meta") or {}
-
-        report_id = str(uuid.uuid4())
-        target_base_url = base_url_override or (
-            endpoints[0].get("base_url") if endpoints else None
-        )
-        severity_counts = classified_meta.get("severity_counts", {})
-
-        report = {
-            "id": report_id,
-            "upload_id": upload_id,
-            "user_id": user_id,
-            "summary": {
-                "endpoints_total": len(endpoints),
-                "target_base_url": target_base_url,
-                "risk_counts": risks.get("counts", {}),
-                "test_cases_total": test_cases_total,
-                "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
-                "severity_counts": severity_counts,
-            },
-            "risks": risks,
-            "results": classified,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-
-        save_report(report)
-
-        supabase.table(settings.report_index_table).insert(
-            {
-                "id": report_id,
-                "upload_id": upload_id,
-                "user_id": user_id,
-                "target_base_url": target_base_url,
-                "endpoints_total": len(endpoints),
-                "test_cases_total": test_cases_total,
-                "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
-                "severity_counts": severity_counts,
-                "created_at": report["created_at"],
-            }
-        ).execute()
-        log.info(
-            "── SCAN DONE ── report=%s cases=%d vulns=%d severity=%s in %.2fs",
-            report_id,
-            test_cases_total,
-            classified_meta.get("vulnerabilities_total", 0),
-            classified_meta.get("severity_counts", {}),
-            time.perf_counter() - scan_t0,
+        report = execute_scan(
+            endpoints=endpoints,
+            bearer_auth=bearer_auth,
+            upload_id=upload_id,
+            user_id=user_id,
+            base_url_override=base_url_override,
+            check_rate_limiting=check_rate_limiting,
+            rate_limit_burst_size=burst_size,
+            persist=True,
+            supabase=supabase,
+            settings=settings,
         )
 
-        return _json_response(True, {"id": report_id, "report": report}, None, 201)
+        return _json_response(True, {"id": report["id"], "report": report}, None, 201)
     except RuntimeError as e:
         return _json_response(False, None, str(e), 500)
     except Exception:

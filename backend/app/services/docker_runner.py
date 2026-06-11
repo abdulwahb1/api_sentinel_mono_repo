@@ -18,9 +18,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import shutil
+import subprocess
 import time
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 
@@ -205,7 +209,136 @@ def _build_request(
     }
 
 
+def _docker_executor_enabled() -> bool:
+    return os.getenv("DOCKER_EXECUTOR", "false").strip().lower() in ("1", "true", "yes")
+
+
+def _docker_available() -> bool:
+    if not shutil.which("docker"):
+        return False
+    try:
+        proc = subprocess.run(
+            ["docker", "info"],
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _rewrite_url_for_docker(url: str) -> str:
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    if host not in ("localhost", "127.0.0.1", "::1"):
+        return url
+    replacement = "host.docker.internal"
+    netloc = parsed.netloc.replace(host, replacement, 1)
+    return urlunparse(parsed._replace(netloc=netloc))
+
+
+def _execute_via_docker(req: Dict[str, Any], tag: str = "") -> Dict[str, Any]:
+    """Run a single HTTP request via curl inside a disposable container."""
+    url = _rewrite_url_for_docker(req["url"])
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "--add-host=host.docker.internal:host-gateway",
+        "curlimages/curl:8.5.0",
+        "-sS",
+        "-w",
+        "\n%{http_code}",
+        "-X",
+        req["method"],
+        "--max-time",
+        str(int(_TIMEOUT_S)),
+    ]
+
+    for key, value in (req.get("headers") or {}).items():
+        cmd.extend(["-H", f"{key}: {value}"])
+
+    if req.get("params"):
+        from urllib.parse import urlencode
+
+        sep = "&" if "?" in url else "?"
+        url = f"{url}{sep}{urlencode(req['params'])}"
+
+    if req.get("json") is not None:
+        body = json.dumps(req["json"])
+        cmd.extend(["-H", "Content-Type: application/json", "-d", body])
+    elif req.get("data") is not None:
+        cmd.extend(["-d", str(req["data"])])
+
+    cmd.append(url)
+
+    safe_headers = _redact_headers(req["headers"])
+    log.info("%s → docker %s %s headers=%s", tag, req["method"], url, safe_headers)
+
+    t0 = time.perf_counter()
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=_TIMEOUT_S + 15,
+            check=False,
+        )
+        elapsed_ms = int((time.perf_counter() - t0) * 1000)
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or "docker curl failed").strip()
+            log.warning("%s ← DOCKER ERROR: %s", tag, _short(err))
+            return {
+                "status_code": 0,
+                "response_body": "",
+                "response_headers": {},
+                "elapsed_ms": elapsed_ms,
+                "error": err[:500],
+            }
+
+        output = proc.stdout or ""
+        if "\n" in output:
+            body_text, status_raw = output.rsplit("\n", 1)
+            status_code = int(status_raw.strip() or "0")
+        else:
+            body_text = output
+            status_code = 0
+
+        body_text = _truncate(body_text)
+        log.info("%s ← %d in %dms (docker) body=%s", tag, status_code, elapsed_ms, _short(body_text))
+        return {
+            "status_code": status_code,
+            "response_body": body_text,
+            "response_headers": {},
+            "elapsed_ms": elapsed_ms,
+            "error": None,
+        }
+    except subprocess.TimeoutExpired:
+        elapsed_ms = int((time.perf_counter() - t0) * 1000)
+        log.warning("%s ← DOCKER TIMEOUT", tag)
+        return {
+            "status_code": 0,
+            "response_body": "",
+            "response_headers": {},
+            "elapsed_ms": elapsed_ms,
+            "error": f"docker timeout after {_TIMEOUT_S}s",
+        }
+    except Exception as exc:
+        elapsed_ms = int((time.perf_counter() - t0) * 1000)
+        log.warning("%s ← DOCKER ERROR %s", tag, exc)
+        return {
+            "status_code": 0,
+            "response_body": "",
+            "response_headers": {},
+            "elapsed_ms": elapsed_ms,
+            "error": str(exc),
+        }
+
+
 def _execute(req: Dict[str, Any], client: httpx.Client, tag: str = "") -> Dict[str, Any]:
+    if _docker_executor_enabled() and _docker_available():
+        return _execute_via_docker(req, tag=tag)
     """Fire a single HTTP request and log what went in / what came back.
     `tag` is a short identifier like "e0.c3" used to correlate request and
     response in the scan log."""
@@ -327,6 +460,12 @@ def run_security_tests(
         "executing %d cases across %d endpoints (timeout=%.1fs per request)",
         total_cases, len(endpoints), _TIMEOUT_S,
     )
+
+    use_docker = _docker_executor_enabled() and _docker_available()
+    if use_docker:
+        log.info("DOCKER_EXECUTOR enabled — requests run via curlimages/curl container")
+    elif _docker_executor_enabled():
+        log.warning("DOCKER_EXECUTOR enabled but docker unavailable — using in-process httpx")
 
     with httpx.Client(timeout=_TIMEOUT_S, follow_redirects=False, verify=False) as client:
         for ep_index, ep in enumerate(endpoints):

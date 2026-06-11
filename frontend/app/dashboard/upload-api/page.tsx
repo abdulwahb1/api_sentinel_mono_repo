@@ -26,6 +26,7 @@ import {
   getApiDataRecord,
   parseApiMessage,
 } from "@/lib/api/backend";
+import { notifyScanComplete } from "@/lib/notifications-store";
 import { loadScanPreferences } from "@/lib/scan-preferences";
 import { cn } from "@/lib/utils";
 
@@ -637,6 +638,13 @@ export default function UploadPage() {
       setBearerToken("");
 
       const inlineReport = normalizeScanReport(body);
+      const vulnCount = inlineReport?.summary?.vulnerabilities_total ?? 0;
+      notifyScanComplete({
+        reportId: nextReportId,
+        vulnerabilities: Number(vulnCount) || 0,
+        target: targetBaseUrl || inlineReport?.summary?.target_base_url,
+      });
+
       if (inlineReport) {
         setReportData(inlineReport);
       } else {

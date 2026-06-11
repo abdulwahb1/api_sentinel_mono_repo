@@ -29,6 +29,7 @@ import {
 } from "@/lib/report-utils";
 import { cn } from "@/lib/utils";
 import { FindingDetailDialog } from "@/components/shared/finding-detail-dialog";
+import { ReportExportButtons } from "@/components/shared/report-export-buttons";
 import {
   SEVERITY_BAR_COLORS,
   SEVERITY_ORDER,
@@ -150,7 +151,8 @@ export function ScanReportView({
             )}
           </div>
 
-          <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
+          <div className="flex flex-col items-start gap-3 text-sm sm:items-end">
+            <ReportExportButtons report={report} />
             {report.created_at && (
               <span className="opacity-80">{formatReportDate(report.created_at)}</span>
             )}

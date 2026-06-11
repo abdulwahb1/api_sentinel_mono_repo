@@ -21,22 +21,51 @@ def _json_response(success: bool, data: Any = None, error: Optional[str] = None,
     return jsonify({"success": success, "data": data, "error": error}), status
 
 
+def _parse_spec_text(raw: str, filename: Optional[str]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    stripped = raw.strip()
+    if not stripped:
+        return None, "Empty file"
+
+    try:
+        return json.loads(stripped), None
+    except json.JSONDecodeError:
+        pass
+
+    lower_name = (filename or "").lower()
+    if lower_name.endswith((".yaml", ".yml")) or stripped.startswith(("swagger:", "openapi:", "---")):
+        try:
+            import yaml
+
+            parsed = yaml.safe_load(stripped)
+            if isinstance(parsed, dict):
+                return parsed, None
+            return None, "YAML file must contain a mapping at the root"
+        except ImportError:
+            return None, "YAML upload requires PyYAML (pip install pyyaml)"
+        except Exception:
+            return None, "Invalid YAML file"
+
+    return None, "Invalid JSON file. Upload Swagger 2.0 / OpenAPI 3.x as .json or .yaml"
+
+
 def _read_swagger_payload() -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
-    # Accept either multipart upload (file field "file") or raw JSON body.
     if "file" in request.files:
         f = request.files["file"]
         if not f or not f.filename:
             return None, "No file provided", None
         try:
             raw = f.read().decode("utf-8", errors="strict")
-            return json.loads(raw), None, f.filename
-        except Exception:
-            return None, "Invalid JSON file", None
+            doc, err = _parse_spec_text(raw, f.filename)
+            if err:
+                return None, err, None
+            return doc, None, f.filename
+        except UnicodeDecodeError:
+            return None, "File must be UTF-8 encoded text", None
 
     body = request.get_json(silent=True)
     if isinstance(body, dict):
         return body, None, None
-    return None, "Request must include a Swagger/OpenAPI JSON file or JSON body", None
+    return None, "Request must include a Swagger/OpenAPI file or JSON body", None
 
 
 def _selected_from_indexes(endpoints: List[Dict[str, Any]], indexes: Any) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str]]:
@@ -71,6 +100,21 @@ def upload_swagger():
             return _json_response(False, None, err, 400)
 
         endpoints = parse_openapi(swagger)
+        if not endpoints:
+            spec_hint = ""
+            if isinstance(swagger.get("swagger"), str):
+                spec_hint = " Swagger 2.0 file parsed but no supported endpoints were found."
+            elif isinstance(swagger.get("openapi"), str):
+                spec_hint = " OpenAPI 3.x file parsed but no supported endpoints were found."
+            return _json_response(
+                False,
+                None,
+                "No endpoints found in spec."
+                + spec_hint
+                + " Supported: GET/POST/PUT/PATCH/DELETE in JSON or YAML.",
+                400,
+            )
+
         upload_id = str(uuid.uuid4())
 
         settings = current_app.config["SETTINGS"]

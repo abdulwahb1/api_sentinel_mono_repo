@@ -4,6 +4,7 @@ import {
   ScanReportView,
   normalizeScanReport,
 } from "@/components/shared/scan-report-view";
+import { ReportExportButtons } from "@/components/shared/report-export-buttons";
 import { Button } from "@/components/ui/button";
 
 interface ReportProps {
@@ -34,13 +35,14 @@ const Report = ({ reportId, reportData, isFetchingReport }: ReportProps) => {
 
   return (
     <div className="space-y-4">
-      {reportId && (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ReportExportButtons report={report} />
+        {reportId && (
           <Button asChild variant="outline" size="sm">
             <Link href={`/dashboard/history/${reportId}`}>Open in History</Link>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       <ScanReportView report={report} showReportId />
     </div>
   );

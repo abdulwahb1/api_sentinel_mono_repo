@@ -1,0 +1,67 @@
+# Example CI gate: fail the job when API Sentinel finds HIGH/CRITICAL issues.
+#
+# Required repository secrets:
+#   API_SENTINEL_URL     — e.g. https://your-api-sentinel.example.com
+#   API_SENTINEL_CI_TOKEN — matches backend CI_SCAN_TOKEN
+#
+# Customize endpoints / base_url for your API under test.
+
+name: API Sentinel security gate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+jobs:
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run API Sentinel CI scan
+        env:
+          API_SENTINEL_URL: ${{ secrets.API_SENTINEL_URL }}
+          API_SENTINEL_CI_TOKEN: ${{ secrets.API_SENTINEL_CI_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_SENTINEL_URL:-}" ] || [ -z "${API_SENTINEL_CI_TOKEN:-}" ]; then
+            echo "Skipping: set API_SENTINEL_URL and API_SENTINEL_CI_TOKEN repository secrets."
+            exit 0
+          fi
+
+          payload=$(cat <<'EOF'
+          {
+            "base_url": "http://localhost:5001",
+            "check_rate_limiting": false,
+            "fail_on_severity": ["CRITICAL", "HIGH"],
+            "endpoints": [
+              {
+                "method": "GET",
+                "path": "/users/v1",
+                "base_url": "http://localhost:5001",
+                "auth_required": false,
+                "path_params": [],
+                "query_params": [],
+                "has_body": false
+              }
+            ]
+          }
+          EOF
+          )
+
+          http_code=$(curl -sS -o response.json -w "%{http_code}" \
+            -X POST "${API_SENTINEL_URL}/api/ci/scan" \
+            -H "Content-Type: application/json" \
+            -H "X-API-Sentinel-Token: ${API_SENTINEL_CI_TOKEN}" \
+            -d "${payload}")
+
+          cat response.json
+          if [ "${http_code}" = "201" ]; then
+            echo "Scan gate passed."
+            exit 0
+          fi
+          if [ "${http_code}" = "422" ]; then
+            echo "Scan gate failed — vulnerabilities exceeded threshold."
+            exit 1
+          fi
+          echo "Unexpected response: HTTP ${http_code}"
+          exit 1

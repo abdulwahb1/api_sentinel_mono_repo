@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from urllib.parse import urlparse
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 # Demo targets (VAmPI, Juice Shop): only these verbs are used for the pipeline.
 _METHODS = ("get", "post", "put", "patch", "delete")
@@ -98,12 +98,22 @@ def _query_param_names(params: List[Dict[str, Any]]) -> List[str]:
     return names
 
 
-def _has_json_body(op: Dict[str, Any], params: List[Dict[str, Any]]) -> bool:
-    # Swagger 2.0 body parameter support.
+def _consumes_json(consumes: Any) -> bool:
+    if not isinstance(consumes, list):
+        return False
+    return any(isinstance(c, str) and "json" in c.lower() for c in consumes)
+
+
+def _has_json_body(
+    op: Dict[str, Any],
+    params: List[Dict[str, Any]],
+    *,
+    method: str = "",
+    doc_consumes: Optional[List[str]] = None,
+) -> bool:
     if any(p.get("in") == "body" for p in params):
         return True
 
-    # OpenAPI 3.x requestBody support.
     request_body = op.get("requestBody")
     if isinstance(request_body, dict):
         content = request_body.get("content")
@@ -112,11 +122,32 @@ def _has_json_body(op: Dict[str, Any], params: List[Dict[str, Any]]) -> bool:
                 if isinstance(media_type, str) and "json" in media_type.lower():
                     return True
 
-    # Swagger 2.0 consumes support.
-    consumes = op.get("consumes")
-    if isinstance(consumes, list) and "application/json" in consumes:
-        return True
+    if method.lower() in ("post", "put", "patch"):
+        if _consumes_json(op.get("consumes")) or _consumes_json(doc_consumes):
+            return True
     return False
+
+
+def _merge_parameters(*param_lists: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    merged: List[Dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for params in param_lists:
+        for p in params:
+            if not isinstance(p, dict):
+                continue
+            key = (str(p.get("in") or ""), str(p.get("name") or ""))
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(p)
+    return merged
+
+
+def _path_level_parameters(path_item: Dict[str, Any]) -> List[Dict[str, Any]]:
+    raw = path_item.get("parameters")
+    if not isinstance(raw, list):
+        return []
+    return [p for p in raw if isinstance(p, dict) and "$ref" not in p]
 
 
 def _extract_paths(doc: Dict[str, Any]) -> Dict[str, Any]:
@@ -301,17 +332,25 @@ def parse_openapi(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     paths = _extract_paths(doc)
     base_url = _base_url(doc)
+    doc_consumes = doc.get("consumes") if isinstance(doc.get("consumes"), list) else None
     endpoints: List[Dict[str, Any]] = []
 
-    for path, ops in paths.items():
-        if not isinstance(path, str) or not isinstance(ops, dict):
+    for path, path_item in paths.items():
+        if not isinstance(path, str) or not isinstance(path_item, dict):
             continue
-        for method, spec in ops.items():
+        path_params = _path_level_parameters(path_item)
+        for method, spec in path_item.items():
             if not isinstance(method, str) or method.lower() not in _METHODS:
                 continue
             if not isinstance(spec, dict):
                 spec = {}
-            params = _operation_parameters(spec)
+            params = _merge_parameters(path_params, _operation_parameters(spec))
+            has_body = _has_json_body(
+                spec,
+                params,
+                method=method,
+                doc_consumes=doc_consumes,
+            )
             endpoints.append(
                 {
                     "method": method.upper(),
@@ -320,7 +359,7 @@ def parse_openapi(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
                     "base_url": base_url,
                     "path_params": _path_params_from_path(path, params),
                     "query_params": _query_param_names(params),
-                    "has_body": _has_json_body(spec, params),
+                    "has_body": has_body,
                 }
             )
 

@@ -38,9 +38,7 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  const token =
-    session?.access_token ??
-    (await supabase.auth.getUser()).data.session?.access_token;
+  const token = session?.access_token;
 
   const headers = new Headers(init.headers);
   if (token) {
