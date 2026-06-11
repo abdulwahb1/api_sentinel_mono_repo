@@ -231,6 +231,7 @@ def trigger_scan():
         }
 
         save_report(report)
+
         supabase.table(settings.report_index_table).insert(
             {
                 "id": report_id,

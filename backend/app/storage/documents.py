@@ -1,77 +1,58 @@
 """
-MongoDB document store for bulky artifacts.
+Supabase (Postgres) storage for bulky artifacts.
 
-Postgres (Supabase) keeps relational metadata (parsed endpoints, report index).
-MongoDB stores:
-  - swagger_files: raw uploaded OpenAPI/Swagger JSON per upload_id
-  - reports: full scan report payloads per report_id
+  - uploads.raw_content: raw uploaded OpenAPI/Swagger JSON
+  - reports: full scan report payloads (summary, risks, results)
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from flask import current_app
 
-from app import mongo_db
+from app.db import get_supabase
 
 
 def _settings():
     return current_app.config["SETTINGS"]
 
 
-def _swagger_collection():
-    settings = _settings()
-    return mongo_db.get_mongo_db()[settings.mongodb_swagger_collection]
-
-
-def _reports_collection():
-    settings = _settings()
-    return mongo_db.get_mongo_db()[settings.mongodb_reports_collection]
-
-
-def save_swagger_file(
-    upload_id: str,
-    content: Dict[str, Any],
-    *,
-    filename: Optional[str] = None,
-    user_id: Optional[str] = None,
-) -> None:
-    """Persist the raw Swagger/OpenAPI document for an upload."""
-    doc = {
-        "_id": upload_id,
-        "upload_id": upload_id,
-        "user_id": user_id,
-        "content": content,
-        "filename": filename,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    _swagger_collection().replace_one({"_id": upload_id}, doc, upsert=True)
-
-
-def get_swagger_file(upload_id: str) -> Optional[Dict[str, Any]]:
-    doc = _swagger_collection().find_one({"_id": upload_id})
-    if not doc:
-        return None
-    return {
-        "upload_id": doc["upload_id"],
-        "content": doc.get("content"),
-        "filename": doc.get("filename"),
-        "created_at": doc.get("created_at"),
-    }
-
-
 def save_report(report: Dict[str, Any]) -> None:
     """Persist the full scan report document."""
-    report_id = str(report["id"])
-    doc = {**report, "_id": report_id}
-    _reports_collection().replace_one({"_id": report_id}, doc, upsert=True)
+    settings = _settings()
+    get_supabase().table(settings.reports_table).insert(
+        {
+            "id": report["id"],
+            "upload_id": report.get("upload_id"),
+            "user_id": report.get("user_id"),
+            "summary": report["summary"],
+            "risks": report["risks"],
+            "results": report["results"],
+            "created_at": report.get("created_at"),
+        }
+    ).execute()
 
 
 def get_report(report_id: str) -> Optional[Dict[str, Any]]:
-    doc = _reports_collection().find_one({"_id": report_id})
-    if not doc:
+    settings = _settings()
+    resp = (
+        get_supabase()
+        .table(settings.reports_table)
+        .select("id,upload_id,user_id,summary,risks,results,created_at")
+        .eq("id", report_id)
+        .limit(1)
+        .execute()
+    )
+    rows = getattr(resp, "data", None) or []
+    if not rows:
         return None
-    out = dict(doc)
-    out["id"] = out.pop("_id")
-    return out
+    row = rows[0]
+    return {
+        "id": row["id"],
+        "upload_id": row.get("upload_id"),
+        "user_id": row.get("user_id"),
+        "summary": row.get("summary"),
+        "risks": row.get("risks"),
+        "results": row.get("results"),
+        "created_at": row.get("created_at"),
+    }

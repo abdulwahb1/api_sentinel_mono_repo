@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -10,10 +11,10 @@ from flask import Blueprint, current_app, jsonify, request
 from app.auth import current_user_id, require_auth
 from app.db import get_supabase
 from app.services.swagger_parser import parse_openapi
-from app.storage import save_swagger_file
 
 
 upload_bp = Blueprint("upload", __name__, url_prefix="/api")
+log = logging.getLogger("app.upload")
 
 
 def _json_response(success: bool, data: Any = None, error: Optional[str] = None, status: int = 200):
@@ -76,11 +77,12 @@ def upload_swagger():
         supabase = get_supabase()
 
         user_id = current_user_id()
-        save_swagger_file(upload_id, swagger, filename=filename, user_id=user_id)
 
         record = {
             "id": upload_id,
             "user_id": user_id,
+            "raw_content": swagger,
+            "filename": filename,
             "endpoints": endpoints,
             "selected_endpoints": [],
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -90,13 +92,18 @@ def upload_swagger():
 
         return _json_response(
             True,
-            {"id": upload_id, "endpoints_count": len(endpoints), "endpoints": endpoints},
+            {
+                "id": upload_id,
+                "endpoints_count": len(endpoints),
+                "endpoints": endpoints,
+            },
             None,
             201,
         )
     except RuntimeError as e:
         return _json_response(False, None, str(e), 500)
     except Exception:
+        log.exception("upload_swagger failed")
         return _json_response(False, None, "Failed to upload Swagger/OpenAPI file", 500)
 
 
