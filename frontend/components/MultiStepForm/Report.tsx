@@ -1,4 +1,10 @@
-import React from "react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import {
+  ScanReportView,
+  normalizeScanReport,
+} from "@/components/shared/scan-report-view";
+import { Button } from "@/components/ui/button";
 
 interface ReportProps {
   reportId: string;
@@ -7,24 +13,36 @@ interface ReportProps {
 }
 
 const Report = ({ reportId, reportData, isFetchingReport }: ReportProps) => {
-  return (
-    <>
-      {reportId && (
-        <p className="text-sm text-muted-foreground">Report ID: {reportId}</p>
-      )}
+  const report = normalizeScanReport(reportData);
 
-      {isFetchingReport ? (
-        <p className="text-sm text-muted-foreground">Loading report...</p>
-      ) : reportData ? (
-        <pre className="max-h-128 overflow-x-auto overflow-y-auto rounded-lg border bg-muted/30 p-3 text-xs">
-          {JSON.stringify(reportData, null, 2)}
-        </pre>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          No report data loaded yet. Use Refresh Report to fetch it.
-        </p>
+  if (isFetchingReport) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+        <Loader2 className="size-8 animate-spin text-primary" />
+        <p className="text-sm">Generating your security report…</p>
+      </div>
+    );
+  }
+
+  if (!report) {
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        No report data loaded yet. Use Refresh Report to fetch it.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {reportId && (
+        <div className="flex justify-end">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/dashboard/history/${reportId}`}>Open in History</Link>
+          </Button>
+        </div>
       )}
-    </>
+      <ScanReportView report={report} showReportId />
+    </div>
   );
 };
 

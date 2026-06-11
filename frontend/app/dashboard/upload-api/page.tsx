@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import TargetApi, {
 } from "@/components/MultiStepForm/TargetApi";
 import Scan from "@/components/MultiStepForm/Scan";
 import Report from "@/components/MultiStepForm/Report";
+import { normalizeScanReport } from "@/components/shared/scan-report-view";
 import {
   API_BASE_URL,
   apiFetch,
@@ -614,21 +616,26 @@ export default function UploadPage() {
       }
 
       setReportId(nextReportId);
-      setReportData(null);
       setCurrentStep(5);
       setBearerToken("");
 
-      setIsFetchingReport(true);
-      try {
-        await fetchReportById(nextReportId);
-      } catch (reportError) {
-        setError(
-          reportError instanceof Error
-            ? reportError.message
-            : "Scan succeeded but failed to load report.",
-        );
-      } finally {
-        setIsFetchingReport(false);
+      const inlineReport = normalizeScanReport(body);
+      if (inlineReport) {
+        setReportData(inlineReport);
+      } else {
+        setReportData(null);
+        setIsFetchingReport(true);
+        try {
+          await fetchReportById(nextReportId);
+        } catch (reportError) {
+          setError(
+            reportError instanceof Error
+              ? reportError.message
+              : "Scan succeeded but failed to load report.",
+          );
+        } finally {
+          setIsFetchingReport(false);
+        }
       }
     } catch (requestError) {
       setError(
@@ -829,6 +836,14 @@ export default function UploadPage() {
                 }
               >
                 {isScanning ? "Scanning..." : "Run Scan"}
+              </Button>
+            )}
+
+            {currentStep === 5 && reportId && (
+              <Button asChild variant="secondary">
+                <Link href={`/dashboard/history/${reportId}`}>
+                  View in History
+                </Link>
               </Button>
             )}
 
