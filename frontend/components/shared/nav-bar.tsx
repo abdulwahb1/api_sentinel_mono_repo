@@ -1,0 +1,94 @@
+"use client";
+
+import Image from "next/image";
+import { signOutAndRedirect } from "@/lib/auth/sign-out";
+import { LogOut, Settings } from "lucide-react";
+import { PrimaryActionButton } from "./primary-action-button";
+import { SearchBar } from "./search-bar";
+import NotificationDropdown from "./notification-dropdown";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
+export function NavBar() {
+  return (
+    <div className="flex items-center justify-between rounded-xl bg-white px-4 py-3 shadow-sm mb-4">
+      {/* Search */}
+      <SearchBar />
+
+      {/* Actions */}
+      <div className="ml-4 flex items-center gap-1">
+        <div className="flex items-center gap-2">
+          <PrimaryActionButton
+            iconSrc="/icons/plus.png"
+            iconAlt="add"
+            className="p-2"
+            iconClassName="mr-0"
+          />
+          <NotificationDropdown />
+        </div>
+
+        <div className="flex items-center gap-2 rounded-full">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                aria-label="Open account menu"
+              >
+                <div className="relative h-8 w-8 bg-[#E4E4E7]">
+                  <Image
+                    src="/Avatar.png"
+                    alt="User avatar"
+                    fill
+                    sizes="32px"
+                    className="object-cover"
+                  />
+                  <div className="border-3 border-white bg-[#38C793] w-3 h-3 rounded-full absolute bottom-0 -right-1" />
+                </div>
+                <div className="flex flex-col leading-tight text-left">
+                  <span className="text-sm font-medium text-[#18181B]">
+                    Abdul Wahab
+                  </span>
+                  <span className="text-[11px] text-[#71717A]">
+                    Super Admin
+                  </span>
+                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="h-4 w-4 text-[#71717A]"
+                >
+                  <path
+                    d="M6 8l4 4 4-4"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-40 p-2 text-sm">
+              <button className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted rounded-md">
+                <Settings className="h-4 w-4 text-muted-foreground" />
+                <span>Settings</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOutAndRedirect()}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-destructive hover:bg-muted rounded-md"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Logout</span>
+              </button>
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+    </div>
+  );
+}

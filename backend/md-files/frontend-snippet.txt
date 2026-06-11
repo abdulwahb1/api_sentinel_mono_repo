@@ -1,0 +1,620 @@
+"use client";
+
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+const API_BASE_URL = "http://localhost:5000";
+const MAX_SELECTED_ENDPOINTS = 5;
+
+type UploadResult = {
+  id: string;
+  endpoints: unknown[];
+};
+
+function endpointLabel(endpoint: unknown, index: number) {
+  if (typeof endpoint === "string") {
+    return endpoint;
+  }
+
+  if (endpoint && typeof endpoint === "object") {
+    const endpointRecord = endpoint as Record<string, unknown>;
+    const method =
+      typeof endpointRecord.method === "string"
+        ? endpointRecord.method.toUpperCase()
+        : "";
+    const path =
+      typeof endpointRecord.path === "string" ? endpointRecord.path : "";
+    const summary =
+      typeof endpointRecord.summary === "string" ? endpointRecord.summary : "";
+
+    if (method || path) {
+      return [method, path].filter(Boolean).join(" ");
+    }
+
+    if (summary) {
+      return summary;
+    }
+
+    return JSON.stringify(endpointRecord);
+  }
+
+  return `Endpoint ${index + 1}`;
+}
+
+function endpointRequiresAuth(endpoint: unknown) {
+  if (!endpoint || typeof endpoint !== "object") {
+    return false;
+  }
+
+  const endpointRecord = endpoint as Record<string, unknown>;
+  return endpointRecord.auth_required === true;
+}
+
+function parseApiMessage(responseBody: unknown) {
+  if (!responseBody || typeof responseBody !== "object") {
+    return "Unexpected server response.";
+  }
+
+  const record = responseBody as Record<string, unknown>;
+  if (typeof record.message === "string") {
+    return record.message;
+  }
+  if (typeof record.error === "string") {
+    return record.error;
+  }
+
+  return "Request failed.";
+}
+
+function getApiDataRecord(responseBody: unknown) {
+  if (!responseBody || typeof responseBody !== "object") {
+    return null;
+  }
+
+  const bodyRecord = responseBody as Record<string, unknown>;
+  const dataRecord =
+    bodyRecord.data && typeof bodyRecord.data === "object"
+      ? (bodyRecord.data as Record<string, unknown>)
+      : bodyRecord;
+
+  return dataRecord;
+}
+
+function isAuthRequiredScanError(responseBody: unknown, statusCode: number) {
+  if (statusCode !== 400) {
+    return false;
+  }
+
+  const message = parseApiMessage(responseBody).toLowerCase();
+  if (message.includes("require auth") || message.includes("bearer token")) {
+    return true;
+  }
+
+  const dataRecord = getApiDataRecord(responseBody);
+  return Boolean(dataRecord?.requires_auth === true);
+}
+
+function normalizeUploadResponse(responseBody: unknown): UploadResult {
+  const bodyRecord = (responseBody ?? {}) as Record<string, unknown>;
+  const dataRecord = getApiDataRecord(responseBody) ?? bodyRecord;
+
+  const idCandidate = dataRecord.id ?? bodyRecord.id;
+  const id = typeof idCandidate === "string" ? idCandidate : "";
+
+  const endpointsCandidate = dataRecord.endpoints ?? bodyRecord.endpoints;
+  const endpoints = Array.isArray(endpointsCandidate) ? endpointsCandidate : [];
+
+  return { id, endpoints };
+}
+
+function extractReportId(responseBody: unknown) {
+  if (!responseBody || typeof responseBody !== "object") {
+    return "";
+  }
+
+  const bodyRecord = responseBody as Record<string, unknown>;
+  const dataRecord = getApiDataRecord(responseBody) ?? bodyRecord;
+
+  const reportIdCandidate =
+    dataRecord.report_id ??
+    dataRecord.reportId ??
+    dataRecord.id ??
+    bodyRecord.report_id ??
+    bodyRecord.reportId;
+
+  return typeof reportIdCandidate === "string" ? reportIdCandidate : "";
+}
+
+export default function UploadPage() {
+  const [file, setFile] = useState<File | null>(null);
+  const [rawJson, setRawJson] = useState("");
+  const [uploadId, setUploadId] = useState("");
+  const [endpoints, setEndpoints] = useState<unknown[]>([]);
+  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
+  const [selectionSaved, setSelectionSaved] = useState(false);
+  const [reportId, setReportId] = useState("");
+  const [reportData, setReportData] = useState<unknown>(null);
+  const [bearerToken, setBearerToken] = useState("");
+  const [targetBaseUrl, setTargetBaseUrl] = useState("");
+  const [health, setHealth] = useState<string>("");
+  const [error, setError] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [isSavingSelection, setIsSavingSelection] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isFetchingReport, setIsFetchingReport] = useState(false);
+  const bearerInputRef = useRef<HTMLInputElement>(null);
+
+  const endpointLimitReached = selectedIndices.length >= MAX_SELECTED_ENDPOINTS;
+  const canSaveSelection =
+    selectedIndices.length >= 1 &&
+    selectedIndices.length <= MAX_SELECTED_ENDPOINTS;
+
+  const selectedCountText = useMemo(
+    () => `${selectedIndices.length}/${MAX_SELECTED_ENDPOINTS} selected`,
+    [selectedIndices.length]
+  );
+  const selectedEndpoints = useMemo(
+    () =>
+      selectedIndices
+        .map((index) => endpoints[index])
+        .filter((endpoint): endpoint is unknown => endpoint !== undefined),
+    [endpoints, selectedIndices]
+  );
+  const requiresAuth = useMemo(
+    () => selectedEndpoints.some((endpoint) => endpointRequiresAuth(endpoint)),
+    [selectedEndpoints]
+  );
+
+  useEffect(() => {
+    if (requiresAuth) {
+      bearerInputRef.current?.focus();
+    }
+  }, [requiresAuth]);
+
+  useEffect(() => {
+    if (selectedIndices.length === 0) {
+      setBearerToken("");
+    }
+  }, [selectedIndices.length]);
+
+  function resetFlowAfterUpload(
+    nextUploadId: string,
+    nextEndpoints: unknown[]
+  ) {
+    setUploadId(nextUploadId);
+    setEndpoints(nextEndpoints);
+    setSelectedIndices([]);
+    setSelectionSaved(false);
+    setBearerToken("");
+    setReportId("");
+    setReportData(null);
+  }
+
+  function onFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const nextFile = event.target.files?.[0] ?? null;
+    setFile(nextFile);
+  }
+
+  function toggleIndex(index: number) {
+    setSelectionSaved(false);
+    setSelectedIndices((prev) => {
+      if (prev.includes(index)) {
+        return prev.filter((item) => item !== index);
+      }
+
+      if (prev.length >= MAX_SELECTED_ENDPOINTS) {
+        return prev;
+      }
+
+      return [...prev, index];
+    });
+  }
+
+  async function runHealthCheck() {
+    setError("");
+    setHealth("Checking...");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/health`);
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(parseApiMessage(body));
+      }
+      setHealth("Backend is healthy.");
+    } catch (requestError) {
+      setHealth("");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Health check failed."
+      );
+    }
+  }
+
+  async function handleUpload() {
+    setError("");
+    setHealth("");
+    setBearerToken("");
+    setIsUploading(true);
+
+    try {
+      if (!file && !rawJson.trim()) {
+        throw new Error("Provide either a file upload or raw JSON.");
+      }
+
+      const requestInit: RequestInit = { method: "POST" };
+
+      if (file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        requestInit.body = formData;
+      } else {
+        let parsedJson: unknown;
+        try {
+          parsedJson = JSON.parse(rawJson);
+        } catch {
+          throw new Error("Raw JSON is invalid.");
+        }
+
+        requestInit.body = JSON.stringify(parsedJson);
+        requestInit.headers = { "Content-Type": "application/json" };
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/upload`, requestInit);
+      const body = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(parseApiMessage(body));
+      }
+
+      const { id, endpoints: uploadedEndpoints } =
+        normalizeUploadResponse(body);
+      if (!id) {
+        throw new Error("Upload succeeded but no upload id was returned.");
+      }
+
+      resetFlowAfterUpload(id, uploadedEndpoints);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error ? requestError.message : "Upload failed."
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  async function saveSelection() {
+    setError("");
+    setIsSavingSelection(true);
+
+    try {
+      if (!uploadId) {
+        throw new Error("Upload first to get an upload id.");
+      }
+      if (!canSaveSelection) {
+        throw new Error("Select at least one endpoint and at most five.");
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/upload/${uploadId}/select`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ selected_indices: selectedIndices }),
+        }
+      );
+
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(parseApiMessage(body));
+      }
+
+      setSelectionSaved(true);
+    } catch (requestError) {
+      setSelectionSaved(false);
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to save endpoint selection."
+      );
+    } finally {
+      setIsSavingSelection(false);
+    }
+  }
+
+  async function triggerScan() {
+    setError("");
+    setIsScanning(true);
+
+    try {
+      if (!uploadId) {
+        throw new Error("Upload first to get an upload id.");
+      }
+
+      const scanPayload: Record<string, unknown> = { upload_id: uploadId };
+      const trimmedBaseUrl = targetBaseUrl.trim();
+      if (trimmedBaseUrl) {
+        scanPayload.base_url = trimmedBaseUrl;
+      }
+      if (requiresAuth) {
+        scanPayload.auth = { type: "bearer", token: bearerToken.trim() };
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/scan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(scanPayload),
+      });
+
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (isAuthRequiredScanError(body, response.status)) {
+          throw new Error(
+            "Selected endpoint(s) require auth. Add Bearer token to continue."
+          );
+        }
+        throw new Error(parseApiMessage(body));
+      }
+
+      const nextReportId = extractReportId(body);
+      if (!nextReportId) {
+        throw new Error("Scan started but no report id was returned.");
+      }
+
+      setReportId(nextReportId);
+      setReportData(null);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to trigger scan."
+      );
+    } finally {
+      setIsScanning(false);
+      setBearerToken("");
+    }
+  }
+
+  async function fetchReport() {
+    setError("");
+    setIsFetchingReport(true);
+
+    try {
+      if (!reportId) {
+        throw new Error("No report id available. Trigger scan first.");
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/report/${reportId}`);
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(parseApiMessage(body));
+      }
+
+      setReportData(body);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Failed to load report."
+      );
+    } finally {
+      setIsFetchingReport(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-4 p-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Upload API Spec</CardTitle>
+          <CardDescription>
+            Upload a Swagger/OpenAPI file using multipart form data, or paste
+            raw JSON.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Swagger/OpenAPI file</label>
+            <Input
+              type="file"
+              accept=".json,application/json"
+              onChange={onFileChange}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Raw JSON (optional)</label>
+            <textarea
+              value={rawJson}
+              onChange={(event) => setRawJson(event.target.value)}
+              placeholder='{"openapi":"3.0.0","paths":{}}'
+              className="min-h-40 w-full rounded-lg border border-input bg-transparent p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleUpload} disabled={isUploading}>
+              {isUploading ? "Uploading..." : "1) Upload"}
+            </Button>
+            <Button variant="outline" onClick={runHealthCheck}>
+              Health Check
+            </Button>
+          </div>
+
+          {health && <p className="text-sm text-green-600">{health}</p>}
+          {uploadId && (
+            <p className="text-sm text-muted-foreground">
+              Upload ID: {uploadId}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Select Endpoints</CardTitle>
+          <CardDescription>
+            Choose endpoint indices for scanning. Backend requires 1 to 5
+            selected items.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {endpoints.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No endpoints available yet. Upload first.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                {selectedCountText}
+              </p>
+              {endpoints.map((endpoint, index) => {
+                const checked = selectedIndices.includes(index);
+                const disabled = !checked && endpointLimitReached;
+                const authRequired = endpointRequiresAuth(endpoint);
+                return (
+                  <label
+                    key={index}
+                    className="flex items-start gap-2 rounded-lg border p-3 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={disabled}
+                      onChange={() => toggleIndex(index)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="mr-1 font-semibold">[{index}]</span>
+                      {endpointLabel(endpoint, index)}
+                      {authRequired && (
+                        <span className="ml-2 rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                          Auth required
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+
+          <Button
+            onClick={saveSelection}
+            disabled={!canSaveSelection || isSavingSelection || !uploadId}
+          >
+            {isSavingSelection ? "Saving..." : "2) Save Selection"}
+          </Button>
+
+          {selectionSaved && (
+            <p className="text-sm text-green-600">Selection saved.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Run Scan</CardTitle>
+          <CardDescription>
+            Trigger scanning using the uploaded API id, then fetch the generated
+            report.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Target API base URL</label>
+            <Input
+              placeholder="http://localhost:5001"
+              value={targetBaseUrl}
+              onChange={(event) => setTargetBaseUrl(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Optional override for where scan requests are sent. Leave empty to
+              use the base URL from the uploaded spec.
+            </p>
+          </div>
+
+          {requiresAuth && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Bearer token</label>
+              <input
+                ref={bearerInputRef}
+                type="password"
+                placeholder="eyJhbGciOi..."
+                value={bearerToken}
+                onChange={(event) => setBearerToken(event.target.value)}
+                className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+              />
+              <p className="text-xs text-muted-foreground">
+                One or more selected endpoints require authentication.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={triggerScan}
+              disabled={
+                !uploadId || isScanning || (requiresAuth && !bearerToken.trim())
+              }
+            >
+              {isScanning ? "Scanning..." : "3) Trigger Scan"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={fetchReport}
+              disabled={!reportId || isFetchingReport}
+            >
+              {isFetchingReport ? "Loading Report..." : "4) Fetch Report"}
+            </Button>
+          </div>
+
+          {reportId && (
+            <p className="text-sm text-muted-foreground">
+              Report ID: {reportId}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Report Result</CardTitle>
+          <CardDescription>
+            Raw JSON response from GET /api/report/:reportId.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {reportData ? (
+            <pre className="overflow-x-auto rounded-lg border bg-muted/30 p-3 text-xs">
+              {JSON.stringify(reportData, null, 2)}
+            </pre>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No report data loaded yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {error && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-red-600">Request Error</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm">{error}</p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

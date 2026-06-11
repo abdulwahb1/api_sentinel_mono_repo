@@ -1,0 +1,6 @@
+# ML deps for CodeT5+ test-case generator.
+# Use Python 3.12 on Intel Mac — PyTorch has no pip wheels for Python 3.13 or newer Intel builds.
+-r requirements.txt
+numpy<2
+torch==2.2.2
+transformers>=4.36,<5

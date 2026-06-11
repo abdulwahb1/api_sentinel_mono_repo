@@ -1,0 +1,24 @@
+---
+description: API Sentinel monorepo conventions
+alwaysApply: true
+---
+
+# API Sentinel Monorepo
+
+## Layout
+
+- `backend/` — Flask API on port 5000 (`python run.py` from `backend/`)
+- `frontend/` — Next.js 16 app on port 3000 (`npm run dev` from `frontend/`)
+
+## API integration
+
+- Frontend talks to the backend via `NEXT_PUBLIC_BACKEND_URL` (default `http://localhost:5000`)
+- Key routes: `/health`, `/api/upload`, `/api/scan`, `/api/report/:id`
+- When changing an API response shape, update both backend routes and frontend consumers
+
+## Conventions
+
+- Do not edit `node_modules/`, `.venv/`, `.next/`, or `backend/models/`
+- Backend env: `backend/.env` (see `backend/.env.example`)
+- Frontend env: `frontend/.env.local` (see `frontend/.env.example`)
+- Keep changes scoped to the relevant package unless the task spans full-stack
