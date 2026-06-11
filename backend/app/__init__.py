@@ -7,6 +7,7 @@ from flask_cors import CORS
 
 from app.config import load_settings
 from app.db import init_supabase
+from app.mongo_db import init_mongo
 from app.routes.report import report_bp
 from app.routes.scan import scan_bp
 from app.routes.upload import upload_bp
@@ -55,6 +56,7 @@ def create_app() -> Flask:
 
     CORS(app, resources={r"/api/*": {"origins": "*"}})
     init_supabase(settings)
+    init_mongo(settings)
 
     # Load the fine-tuned CodeT5+ generator ONCE at startup (~3-5 s cold,
     # ~700 MB RAM). Stashed on app.extensions so blueprints can read it via

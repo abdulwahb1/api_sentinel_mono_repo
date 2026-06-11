@@ -11,6 +11,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from app.db import get_supabase
 from app.services import get_generator
+from app.storage import save_report
 from app.services.classifier import classify_results
 from app.services.docker_runner import run_security_tests
 from app.services.risk_engine import score_endpoints
@@ -218,7 +219,15 @@ def trigger_scan():
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        supabase.table(settings.reports_table).insert(report).execute()
+        save_report(report)
+        supabase.table(settings.report_index_table).insert(
+            {
+                "id": report_id,
+                "upload_id": upload_id,
+                "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
+                "created_at": report["created_at"],
+            }
+        ).execute()
         log.info(
             "── SCAN DONE ── report=%s cases=%d vulns=%d severity=%s in %.2fs",
             report_id,

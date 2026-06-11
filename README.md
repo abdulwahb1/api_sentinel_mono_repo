@@ -11,6 +11,13 @@ api_sentinel/
 └── .cursor/    Cursor agent rules
 ```
 
+## Quick start
+
+```bash
+./scripts/setup.sh        # first time (add --ml for ML deps)
+./scripts/run.sh            # starts backend + frontend
+```
+
 ## Prerequisites
 
 - Python 3.12+

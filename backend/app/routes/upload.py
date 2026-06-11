@@ -9,6 +9,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from app.db import get_supabase
 from app.services.swagger_parser import parse_openapi
+from app.storage import save_swagger_file
 
 
 upload_bp = Blueprint("upload", __name__, url_prefix="/api")
@@ -18,22 +19,22 @@ def _json_response(success: bool, data: Any = None, error: Optional[str] = None,
     return jsonify({"success": success, "data": data, "error": error}), status
 
 
-def _read_swagger_payload() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+def _read_swagger_payload() -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     # Accept either multipart upload (file field "file") or raw JSON body.
     if "file" in request.files:
         f = request.files["file"]
         if not f or not f.filename:
-            return None, "No file provided"
+            return None, "No file provided", None
         try:
             raw = f.read().decode("utf-8", errors="strict")
-            return json.loads(raw), None
+            return json.loads(raw), None, f.filename
         except Exception:
-            return None, "Invalid JSON file"
+            return None, "Invalid JSON file", None
 
     body = request.get_json(silent=True)
     if isinstance(body, dict):
-        return body, None
-    return None, "Request must include a Swagger/OpenAPI JSON file or JSON body"
+        return body, None, None
+    return None, "Request must include a Swagger/OpenAPI JSON file or JSON body", None
 
 
 def _selected_from_indexes(endpoints: List[Dict[str, Any]], indexes: Any) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str]]:
@@ -62,7 +63,7 @@ def _selected_from_indexes(endpoints: List[Dict[str, Any]], indexes: Any) -> Tup
 @upload_bp.post("/upload")
 def upload_swagger():
     try:
-        swagger, err = _read_swagger_payload()
+        swagger, err, filename = _read_swagger_payload()
         if err:
             return _json_response(False, None, err, 400)
 
@@ -71,6 +72,8 @@ def upload_swagger():
 
         settings = current_app.config["SETTINGS"]
         supabase = get_supabase()
+
+        save_swagger_file(upload_id, swagger, filename=filename)
 
         record = {
             "id": upload_id,

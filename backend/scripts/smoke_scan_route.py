@@ -52,13 +52,34 @@ def main() -> int:
 
     from app import create_app
     import app.db as db_module
+    import app.mongo_db as mongo_db_module
+
+    class _FakeCollection:
+        def __init__(self) -> None:
+            self.store: dict[str, dict] = {}
+
+        def replace_one(self, filt: dict, doc: dict, upsert: bool = False) -> None:
+            self.store[str(filt["_id"])] = doc
+
+        def find_one(self, filt: dict) -> dict | None:
+            return self.store.get(str(filt["_id"]))
+
+    _reports = _FakeCollection()
+    _swagger = _FakeCollection()
+
+    class _FakeMongoDb:
+        def __getitem__(self, name: str) -> _FakeCollection:
+            if name == "reports":
+                return _reports
+            if name == "swagger_files":
+                return _swagger
+            return _FakeCollection()
 
     t0 = time.perf_counter()
     app = create_app()
-    # Overwrite the real client AFTER create_app() so get_supabase() returns
-    # our stub. app/__init__.py imports init_supabase by name, so patching
-    # before create_app would have arrived too late anyway.
+    # Overwrite clients AFTER create_app() so route handlers use our stubs.
     db_module._client = _StubClient()  # type: ignore[attr-defined]
+    mongo_db_module.get_mongo_db = lambda: _FakeMongoDb()  # type: ignore[method-assign]
     print(f"App boot took {time.perf_counter() - t0:.2f}s")
     gen = app.extensions.get("test_case_generator")
     print(f"Generator loaded: {gen is not None} (device={getattr(gen, 'device', None)})")
