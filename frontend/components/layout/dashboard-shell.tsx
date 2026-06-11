@@ -12,7 +12,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
-          <main className="flex h-screen flex-col bg-secondary px-4">
+          <main className="flex min-h-screen flex-col bg-secondary px-4">
             <NavBar />
             {children}
           </main>
