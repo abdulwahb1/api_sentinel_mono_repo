@@ -26,6 +26,7 @@ import {
   getApiDataRecord,
   parseApiMessage,
 } from "@/lib/api/backend";
+import { loadScanPreferences } from "@/lib/scan-preferences";
 import { cn } from "@/lib/utils";
 
 const MAX_SELECTED_ENDPOINTS = 5;
@@ -332,6 +333,16 @@ export default function UploadPage() {
   const [checkRateLimiting, setCheckRateLimiting] = useState(true);
   const [rateLimitBurstSize, setRateLimitBurstSize] = useState(25);
   const bearerInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const prefs = loadScanPreferences();
+    setTargetUrlMode(prefs.targetUrlMode);
+    setLocalhostHost(prefs.localhostHost);
+    setLocalhostPort(prefs.localhostPort);
+    setCustomUrl(prefs.customUrl);
+    setCheckRateLimiting(prefs.checkRateLimiting);
+    setRateLimitBurstSize(prefs.rateLimitBurstSize);
+  }, []);
 
   const maxAccessibleStep = getMaxAccessibleStep({
     uploadId,

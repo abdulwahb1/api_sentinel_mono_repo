@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signOutAndRedirect } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/client";
@@ -107,10 +108,13 @@ export function NavBar() {
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-40 p-2 text-sm">
-              <button className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted rounded-md">
+              <Link
+                href="/dashboard/settings"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted rounded-md"
+              >
                 <Settings className="h-4 w-4 text-muted-foreground" />
                 <span>Settings</span>
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={() => void signOutAndRedirect()}
