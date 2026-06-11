@@ -35,11 +35,13 @@ def save_swagger_file(
     content: Dict[str, Any],
     *,
     filename: Optional[str] = None,
+    user_id: Optional[str] = None,
 ) -> None:
     """Persist the raw Swagger/OpenAPI document for an upload."""
     doc = {
         "_id": upload_id,
         "upload_id": upload_id,
+        "user_id": user_id,
         "content": content,
         "filename": filename,
         "created_at": datetime.now(timezone.utc).isoformat(),

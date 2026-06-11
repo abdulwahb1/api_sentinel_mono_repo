@@ -47,6 +47,12 @@ const navItems = [
     icon: Upload,
     showBadge: false,
   },
+  {
+    label: "History",
+    href: "/dashboard/history",
+    icon: FileText,
+    showBadge: false,
+  },
 ];
 
 const otherItems = [
@@ -93,7 +99,11 @@ export function AppSidebar() {
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     asChild
-                    isActive={pathname === item.href}
+                    isActive={
+                      pathname === item.href ||
+                      (item.href !== "/dashboard" &&
+                        pathname.startsWith(`${item.href}/`))
+                    }
                     className="px-4 py-5"
                   >
                     <Link

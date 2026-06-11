@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 from flask import Blueprint, current_app, jsonify, request
 
+from app.auth import current_user_id, require_auth
 from app.db import get_supabase
 from app.services import get_generator
 from app.storage import save_report
@@ -118,6 +119,7 @@ def _apply_base_url_override(endpoints: list[Any], base_url: str) -> list[dict]:
 
 
 @scan_bp.post("/scan")
+@require_auth
 def trigger_scan():
     """
     Expected payload:
@@ -139,11 +141,12 @@ def trigger_scan():
 
         settings = current_app.config["SETTINGS"]
         supabase = get_supabase()
+        user_id = current_user_id()
 
         if upload_id and not endpoints:
             resp = (
                 supabase.table(settings.uploads_table)
-                .select("id,selected_endpoints")
+                .select("id,selected_endpoints,user_id")
                 .eq("id", upload_id)
                 .limit(1)
                 .execute()
@@ -151,7 +154,10 @@ def trigger_scan():
             rows = getattr(resp, "data", None) or []
             if not rows:
                 return _json_response(False, None, "Upload not found", 404)
-            endpoints = rows[0].get("selected_endpoints") or []
+            upload_row = rows[0]
+            if upload_row.get("user_id") and upload_row.get("user_id") != user_id:
+                return _json_response(False, None, "Upload not found", 404)
+            endpoints = upload_row.get("selected_endpoints") or []
             if not endpoints:
                 return _json_response(
                     False,
@@ -202,17 +208,22 @@ def trigger_scan():
         classified_meta = classified.get("meta") or {}
 
         report_id = str(uuid.uuid4())
+        target_base_url = base_url_override or (
+            endpoints[0].get("base_url") if endpoints else None
+        )
+        severity_counts = classified_meta.get("severity_counts", {})
+
         report = {
             "id": report_id,
             "upload_id": upload_id,
+            "user_id": user_id,
             "summary": {
                 "endpoints_total": len(endpoints),
-                "target_base_url": base_url_override
-                or (endpoints[0].get("base_url") if endpoints else None),
+                "target_base_url": target_base_url,
                 "risk_counts": risks.get("counts", {}),
                 "test_cases_total": test_cases_total,
                 "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
-                "severity_counts": classified_meta.get("severity_counts", {}),
+                "severity_counts": severity_counts,
             },
             "risks": risks,
             "results": classified,
@@ -224,7 +235,12 @@ def trigger_scan():
             {
                 "id": report_id,
                 "upload_id": upload_id,
+                "user_id": user_id,
+                "target_base_url": target_base_url,
+                "endpoints_total": len(endpoints),
+                "test_cases_total": test_cases_total,
                 "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
+                "severity_counts": severity_counts,
                 "created_at": report["created_at"],
             }
         ).execute()

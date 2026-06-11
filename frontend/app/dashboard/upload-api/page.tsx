@@ -18,6 +18,12 @@ import TargetApi, {
 } from "@/components/MultiStepForm/TargetApi";
 import Scan from "@/components/MultiStepForm/Scan";
 import Report from "@/components/MultiStepForm/Report";
+import {
+  API_BASE_URL,
+  apiFetch,
+  getApiDataRecord,
+  parseApiMessage,
+} from "@/lib/api/backend";
 import { cn } from "@/lib/utils";
 
 const MAX_SELECTED_ENDPOINTS = 5;
@@ -94,36 +100,6 @@ function endpointRequiresAuth(endpoint: unknown) {
 
   const endpointRecord = endpoint as Record<string, unknown>;
   return endpointRecord.auth_required === true;
-}
-
-function parseApiMessage(responseBody: unknown) {
-  if (!responseBody || typeof responseBody !== "object") {
-    return "Unexpected server response.";
-  }
-
-  const record = responseBody as Record<string, unknown>;
-  if (typeof record.message === "string") {
-    return record.message;
-  }
-  if (typeof record.error === "string") {
-    return record.error;
-  }
-
-  return "Request failed.";
-}
-
-function getApiDataRecord(responseBody: unknown) {
-  if (!responseBody || typeof responseBody !== "object") {
-    return null;
-  }
-
-  const bodyRecord = responseBody as Record<string, unknown>;
-  const dataRecord =
-    bodyRecord.data && typeof bodyRecord.data === "object"
-      ? (bodyRecord.data as Record<string, unknown>)
-      : bodyRecord;
-
-  return dataRecord;
 }
 
 function isAuthRequiredScanError(responseBody: unknown, statusCode: number) {
@@ -329,8 +305,6 @@ function StepIndicator({
   );
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
-
 export default function UploadPage() {
   const [currentStep, setCurrentStep] = useState<StepId>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -517,8 +491,7 @@ export default function UploadPage() {
         requestInit.headers = { "Content-Type": "application/json" };
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/upload`, requestInit);
-      const body = await response.json().catch(() => null);
+      const { response, body } = await apiFetch("/api/upload", requestInit);
 
       if (!response.ok) {
         throw new Error(parseApiMessage(body));
@@ -552,16 +525,14 @@ export default function UploadPage() {
         throw new Error("Select at least one endpoint and at most five.");
       }
 
-      const response = await fetch(
-        `${API_BASE_URL}/api/upload/${uploadId}/select`,
+      const { response, body } = await apiFetch(
+        `/api/upload/${uploadId}/select`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ selected_indices: selectedIndices }),
         },
       );
-
-      const body = await response.json().catch(() => null);
       if (!response.ok) {
         throw new Error(parseApiMessage(body));
       }
@@ -599,12 +570,11 @@ export default function UploadPage() {
   }
 
   async function fetchReportById(nextReportId: string) {
-    const response = await fetch(`${API_BASE_URL}/api/report/${nextReportId}`);
-    const body = await response.json().catch(() => null);
+    const { response, body } = await apiFetch(`/api/report/${nextReportId}`);
     if (!response.ok) {
       throw new Error(parseApiMessage(body));
     }
-    setReportData(body);
+    setReportData(getApiDataRecord(body) ?? body);
   }
 
   async function triggerScan() {
@@ -624,13 +594,11 @@ export default function UploadPage() {
         scanPayload.auth = { type: "bearer", token: bearerToken.trim() };
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/scan`, {
+      const { response, body } = await apiFetch("/api/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(scanPayload),
       });
-
-      const body = await response.json().catch(() => null);
       if (!response.ok) {
         if (isAuthRequiredScanError(body, response.status)) {
           throw new Error(

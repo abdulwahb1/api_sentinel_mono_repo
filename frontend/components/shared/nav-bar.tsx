@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import { signOutAndRedirect } from "@/lib/auth/sign-out";
+import { createClient } from "@/lib/supabase/client";
 import { LogOut, Settings } from "lucide-react";
 import { PrimaryActionButton } from "./primary-action-button";
 import { SearchBar } from "./search-bar";
@@ -12,13 +14,45 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
+type UserInfo = {
+  name: string;
+  email: string;
+};
+
 export function NavBar() {
+  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    async function loadUser() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setUserInfo(null);
+        return;
+      }
+
+      const metadata = user.user_metadata as Record<string, unknown> | undefined;
+      const fullName =
+        typeof metadata?.full_name === "string" ? metadata.full_name : "";
+      const name = fullName || user.email?.split("@")[0] || "User";
+
+      setUserInfo({
+        name,
+        email: user.email ?? "",
+      });
+    }
+
+    void loadUser();
+  }, []);
+
   return (
     <div className="flex items-center justify-between rounded-xl bg-white px-4 py-3 shadow-sm mb-4">
-      {/* Search */}
       <SearchBar />
 
-      {/* Actions */}
       <div className="ml-4 flex items-center gap-1">
         <div className="flex items-center gap-2">
           <PrimaryActionButton
@@ -50,10 +84,10 @@ export function NavBar() {
                 </div>
                 <div className="flex flex-col leading-tight text-left">
                   <span className="text-sm font-medium text-[#18181B]">
-                    Abdul Wahab
+                    {userInfo?.name ?? "Loading..."}
                   </span>
                   <span className="text-[11px] text-[#71717A]">
-                    Super Admin
+                    {userInfo?.email ?? ""}
                   </span>
                 </div>
                 <svg

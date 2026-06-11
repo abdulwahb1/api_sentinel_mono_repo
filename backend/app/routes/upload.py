@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from flask import Blueprint, current_app, jsonify, request
 
+from app.auth import current_user_id, require_auth
 from app.db import get_supabase
 from app.services.swagger_parser import parse_openapi
 from app.storage import save_swagger_file
@@ -61,6 +62,7 @@ def _selected_from_indexes(endpoints: List[Dict[str, Any]], indexes: Any) -> Tup
 
 
 @upload_bp.post("/upload")
+@require_auth
 def upload_swagger():
     try:
         swagger, err, filename = _read_swagger_payload()
@@ -73,10 +75,12 @@ def upload_swagger():
         settings = current_app.config["SETTINGS"]
         supabase = get_supabase()
 
-        save_swagger_file(upload_id, swagger, filename=filename)
+        user_id = current_user_id()
+        save_swagger_file(upload_id, swagger, filename=filename, user_id=user_id)
 
         record = {
             "id": upload_id,
+            "user_id": user_id,
             "endpoints": endpoints,
             "selected_endpoints": [],
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -97,15 +101,17 @@ def upload_swagger():
 
 
 @upload_bp.post("/upload/<upload_id>/select")
+@require_auth
 def select_endpoints(upload_id: str):
     try:
         body = request.get_json(silent=True) or {}
         settings = current_app.config["SETTINGS"]
         supabase = get_supabase()
 
+        user_id = current_user_id()
         resp = (
             supabase.table(settings.uploads_table)
-            .select("id,endpoints")
+            .select("id,endpoints,user_id")
             .eq("id", upload_id)
             .limit(1)
             .execute()
@@ -114,7 +120,11 @@ def select_endpoints(upload_id: str):
         if not rows:
             return _json_response(False, None, "Upload not found", 404)
 
-        endpoints = rows[0].get("endpoints") or []
+        row = rows[0]
+        if row.get("user_id") and row.get("user_id") != user_id:
+            return _json_response(False, None, "Upload not found", 404)
+
+        endpoints = row.get("endpoints") or []
         if not isinstance(endpoints, list) or not endpoints:
             return _json_response(False, None, "No parsed endpoints found for this upload", 400)
 

@@ -9,6 +9,7 @@ class Settings:
     secret_key: str
     supabase_url: str
     supabase_key: str
+    supabase_jwt_secret: str
     mongodb_uri: str
     mongodb_db_name: str = "api_sentinel"
     mongodb_swagger_collection: str = "swagger_files"
@@ -24,6 +25,7 @@ def load_settings() -> Settings:
     secret_key = os.getenv("SECRET_KEY", "dev-secret-key")
     supabase_url = os.getenv("SUPABASE_URL", "").strip()
     supabase_key = os.getenv("SUPABASE_KEY", "").strip()
+    supabase_jwt_secret = os.getenv("SUPABASE_JWT_SECRET", "").strip()
     uploads_table = os.getenv("SUPABASE_UPLOADS_TABLE", "uploads").strip() or "uploads"
     report_index_table = (
         os.getenv("SUPABASE_REPORT_INDEX_TABLE", "report_index").strip() or "report_index"
@@ -42,6 +44,7 @@ def load_settings() -> Settings:
         secret_key=secret_key,
         supabase_url=supabase_url,
         supabase_key=supabase_key,
+        supabase_jwt_secret=supabase_jwt_secret,
         mongodb_uri=mongodb_uri,
         mongodb_db_name=mongodb_db_name,
         mongodb_swagger_collection=mongodb_swagger_collection,

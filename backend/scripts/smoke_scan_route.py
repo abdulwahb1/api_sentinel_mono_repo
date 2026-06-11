@@ -24,6 +24,14 @@ def main() -> int:
     project_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(project_root))
 
+    # Bypass JWT auth for offline smoke runs.
+    import app.auth as auth_module
+
+    auth_module.get_bearer_token = lambda: "smoke-test-token"  # type: ignore[method-assign]
+    auth_module.verify_token = (  # type: ignore[method-assign]
+        lambda _token: "00000000-0000-0000-0000-000000000001"
+    )
+
     class _StubResp:
         data: list = []
 

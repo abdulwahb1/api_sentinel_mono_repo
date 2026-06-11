@@ -8,6 +8,7 @@ from flask_cors import CORS
 from app.config import load_settings
 from app.db import init_supabase
 from app.mongo_db import init_mongo
+from app.routes.history import history_bp
 from app.routes.report import report_bp
 from app.routes.scan import scan_bp
 from app.routes.upload import upload_bp
@@ -67,6 +68,7 @@ def create_app() -> Flask:
     app.register_blueprint(upload_bp)
     app.register_blueprint(scan_bp)
     app.register_blueprint(report_bp)
+    app.register_blueprint(history_bp)
 
     @app.get("/health")
     def health():
