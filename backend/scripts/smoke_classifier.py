@@ -95,6 +95,42 @@ CASES: list[tuple[dict, bool, str]] = [
         False,
         "INFO",
     ),
+    (
+        _finding(
+            attack_type="RATE_LIMITING",
+            injection_point="burst",
+            payload="25",
+            status_code=429,
+            burst_stats={
+                "request_count": 25,
+                "success": 20,
+                "rate_limited": 5,
+                "throttled_other": 0,
+                "errors": 0,
+                "first_rate_limit_at": 21,
+                "rate_limit_headers": ["Retry-After"],
+            },
+        ),
+        False,
+        "INFO",
+    ),
+    (
+        _finding(
+            attack_type="RATE_LIMITING",
+            injection_point="burst",
+            payload="25",
+            status_code=200,
+            burst_stats={
+                "request_count": 25,
+                "success": 25,
+                "rate_limited": 0,
+                "throttled_other": 0,
+                "errors": 0,
+            },
+        ),
+        True,
+        "MEDIUM",
+    ),
 ]
 
 

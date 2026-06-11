@@ -57,6 +57,7 @@ _FALLBACK: dict[tuple[str, str], list[dict[str, str]]] = {
         {"attack_type": "BROKEN_AUTH", "injection_point": "header", "payload": "(no token sent)"},
         {"attack_type": "XSS", "injection_point": "body", "payload": "<script>alert(1)</script>"},
         {"attack_type": "MASS_ASSIGNMENT", "injection_point": "body", "payload": '{"role":"admin"}'},
+        {"attack_type": "RATE_LIMITING", "injection_point": "burst", "payload": "25"},
     ],
     ("GET", "LOW"): [
         {"attack_type": "BROKEN_AUTH", "injection_point": "header", "payload": "(no token sent)"},

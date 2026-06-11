@@ -43,6 +43,9 @@ _ATTACK_ALIASES = {
     "COMMAND_INJECTION": "COMMAND_INJECTION",
     "CMD_INJECTION": "COMMAND_INJECTION",
     "INVALID_ID": "INVALID_ID",
+    "RATE_LIMIT": "RATE_LIMITING",
+    "RATE_LIMITING": "RATE_LIMITING",
+    "THROTTLING": "RATE_LIMITING",
 }
 
 _SQLI_LEAK_MARKERS = (
@@ -431,6 +434,90 @@ def _classify_command_injection(status: int, body_lower: str) -> Dict[str, Any]:
     )
 
 
+def _classify_rate_limiting(finding: Dict[str, Any]) -> Dict[str, Any]:
+    stats = finding.get("burst_stats")
+    if not isinstance(stats, dict):
+        status = int(finding.get("status_code") or 0)
+        if status == 429:
+            return _label(
+                is_vulnerability=False,
+                severity="INFO",
+                reason="Endpoint returned 429 — rate limiting appears active",
+            )
+        return _label(
+            is_vulnerability=False,
+            severity="INFO",
+            reason="Rate limit burst did not produce aggregate stats",
+        )
+
+    total = int(stats.get("request_count") or 0)
+    success = int(stats.get("success") or 0)
+    rate_limited = int(stats.get("rate_limited") or 0)
+    throttled_other = int(stats.get("throttled_other") or 0)
+    errors = int(stats.get("errors") or 0)
+    headers = stats.get("rate_limit_headers") or []
+    first_at = stats.get("first_rate_limit_at")
+
+    if total == 0:
+        return _label(
+            is_vulnerability=False,
+            severity="INFO",
+            reason="Rate limit burst did not run",
+        )
+
+    if rate_limited > 0 or throttled_other > 0:
+        header_hint = f" Headers: {', '.join(headers)}." if headers else ""
+        where = f" First throttle at request #{first_at}." if first_at else ""
+        return _label(
+            is_vulnerability=False,
+            severity="INFO",
+            reason=(
+                f"Rate limiting active — {rate_limited + throttled_other}/{total} "
+                f"requests throttled.{where}{header_hint}"
+            ),
+        )
+
+    if headers:
+        return _label(
+            is_vulnerability=False,
+            severity="INFO",
+            reason=f"Rate limit headers present ({', '.join(headers)}) without 429 responses",
+        )
+
+    if success == total and total >= 10:
+        return _label(
+            is_vulnerability=True,
+            severity="MEDIUM",
+            reason=f"No rate limiting detected — all {total} rapid requests returned 2xx",
+        )
+
+    if success >= max(10, int(total * 0.8)):
+        return _label(
+            is_vulnerability=True,
+            severity="LOW",
+            reason=(
+                f"Weak or missing rate limiting — {success}/{total} rapid requests "
+                "succeeded without throttling"
+            ),
+        )
+
+    if errors == total:
+        return _label(
+            is_vulnerability=False,
+            severity="INFO",
+            reason="Rate limit burst could not reach target (all requests failed)",
+        )
+
+    return _label(
+        is_vulnerability=False,
+        severity="LOW",
+        reason=(
+            f"Inconclusive rate limit check — {success} succeeded, "
+            f"{rate_limited} throttled, {errors} errors"
+        ),
+    )
+
+
 def _classify_invalid_id(status: int) -> Dict[str, Any]:
     if _is_success(status):
         return _label(
@@ -471,6 +558,10 @@ def classify_result(case: Dict[str, Any], exec_result: Dict[str, Any]) -> Dict[s
 
 
 def _classify_one(finding: Dict[str, Any]) -> Dict[str, Any]:
+    attack = _normalize_attack(str(finding.get("attack_type") or ""))
+    if attack == "RATE_LIMITING":
+        return _classify_rate_limiting(finding)
+
     if finding.get("error") or not finding.get("status_code"):
         return _label(
             is_vulnerability=False,
@@ -481,7 +572,6 @@ def _classify_one(finding: Dict[str, Any]) -> Dict[str, Any]:
     status = int(finding.get("status_code") or 0)
     body_lower = str(finding.get("response_body") or "").lower()
     payload_lower = str(finding.get("payload") or "").lower()
-    attack = _normalize_attack(str(finding.get("attack_type") or ""))
 
     if attack == "SQL_INJECTION":
         return _classify_sql_injection(status, body_lower)

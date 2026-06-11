@@ -24,6 +24,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from app.services.rate_limit import burst_response_summary_text, parse_burst_size
+
 
 logger = logging.getLogger(__name__)
 log = logging.getLogger("app.runner")
@@ -234,6 +236,7 @@ def _execute(req: Dict[str, Any], client: httpx.Client, tag: str = "") -> Dict[s
         return {
             "status_code": resp.status_code,
             "response_body": body_text,
+            "response_headers": dict(resp.headers),
             "elapsed_ms": elapsed_ms,
             "error": None,
         }
@@ -243,6 +246,7 @@ def _execute(req: Dict[str, Any], client: httpx.Client, tag: str = "") -> Dict[s
         return {
             "status_code": 0,
             "response_body": "",
+            "response_headers": {},
             "elapsed_ms": elapsed_ms,
             "error": f"timeout after {_TIMEOUT_S}s",
         }
@@ -252,9 +256,58 @@ def _execute(req: Dict[str, Any], client: httpx.Client, tag: str = "") -> Dict[s
         return {
             "status_code": 0,
             "response_body": "",
+            "response_headers": {},
             "elapsed_ms": elapsed_ms,
             "error": f"{exc.__class__.__name__}: {exc}",
         }
+
+
+def _execute_burst(
+    req: Dict[str, Any],
+    client: httpx.Client,
+    *,
+    count: int,
+    tag: str = "",
+) -> Dict[str, Any]:
+    from app.services.rate_limit import summarize_burst_responses
+
+    log.info("%s → BURST %dx %s %s", tag, count, req["method"], req["url"])
+    responses: List[Dict[str, Any]] = []
+    t0 = time.perf_counter()
+
+    for i in range(count):
+        res = _execute(req, client, tag=f"{tag}[{i + 1}/{count}]")
+        responses.append(res)
+
+    stats = summarize_burst_responses(responses)
+    elapsed_ms = int((time.perf_counter() - t0) * 1000)
+    summary_text = burst_response_summary_text(stats)
+
+    last_ok = next(
+        (r for r in reversed(responses) if not r.get("error") and r.get("status_code")),
+        responses[-1] if responses else {},
+    )
+    display_status = int(last_ok.get("status_code") or 0)
+    if stats.get("rate_limited"):
+        display_status = 429
+
+    log.info(
+        "%s ← BURST done in %dms  success=%s rate_limited=%s errors=%s",
+        tag,
+        elapsed_ms,
+        stats.get("success"),
+        stats.get("rate_limited"),
+        stats.get("errors"),
+    )
+
+    return {
+        "status_code": display_status,
+        "response_body": summary_text,
+        "response_headers": last_ok.get("response_headers") or {},
+        "elapsed_ms": elapsed_ms,
+        "error": None,
+        "burst_stats": stats,
+    }
 
 
 def run_security_tests(
@@ -294,7 +347,12 @@ def run_security_tests(
                     continue
                 tag = f"e{ep_index}.c{case_index}"
                 req = _build_request(case, ep, auth)
-                res = _execute(req, client, tag=tag)
+                attack_type = str(case.get("attack_type") or "").upper()
+                if attack_type == "RATE_LIMITING":
+                    burst_count = parse_burst_size(case.get("payload"))
+                    res = _execute_burst(req, client, count=burst_count, tag=tag)
+                else:
+                    res = _execute(req, client, tag=tag)
 
                 req_body_for_log: Any
                 if req["json"] is not None:

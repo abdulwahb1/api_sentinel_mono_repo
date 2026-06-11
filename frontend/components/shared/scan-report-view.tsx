@@ -5,22 +5,33 @@ import {
   AlertTriangle,
   Bug,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
+  ExternalLink,
   FlaskConical,
+  Gauge,
   Globe,
   Layers,
   ShieldAlert,
   ShieldCheck,
+  ShieldX,
+  XCircle,
 } from "lucide-react";
 import type { ReportFinding, ScanReport, SeverityCounts } from "@/lib/api/types";
 import { getApiDataRecord } from "@/lib/api/backend";
+import {
+  formatAttackType,
+  formatInjectionPoint,
+  getRateLimitVerdict,
+  groupFindingsByEndpoint,
+  hasPayloadOrResponse,
+  type EndpointGroup,
+  type RateLimitVerdict,
+} from "@/lib/report-utils";
 import { cn } from "@/lib/utils";
+import { FindingDetailDialog } from "@/components/shared/finding-detail-dialog";
 import {
   SEVERITY_BAR_COLORS,
   SEVERITY_ORDER,
-  SEVERITY_RANK,
-  SEVERITY_RING_COLORS,
   SEVERITY_STYLES,
   SeverityBadge,
 } from "@/components/shared/severity-badges";
@@ -66,31 +77,47 @@ export function ScanReportView({
 }: ScanReportViewProps) {
   const findingsFilterId = useId();
   const [findingFilter, setFindingFilter] = useState<FindingFilter>("all");
+  const [detailFinding, setDetailFinding] = useState<ReportFinding | null>(null);
 
   const summary = report.summary;
   const vulnTotal = summary?.vulnerabilities_total ?? 0;
   const severityCounts = summary?.severity_counts ?? {};
   const riskCounts = summary?.risk_counts ?? {};
 
-  const findings = useMemo(() => {
-    const all = report.results?.findings ?? [];
+  const allFindings = report.results?.findings ?? [];
+
+  const endpointGroups = useMemo(() => {
     const filtered =
       findingFilter === "vulnerabilities"
-        ? all.filter((finding) => finding.is_vulnerability)
-        : all;
+        ? allFindings.filter((f) => f.is_vulnerability)
+        : allFindings;
 
-    return [...filtered].sort((a, b) => {
-      const rankA = SEVERITY_RANK[(a.severity ?? "INFO").toUpperCase()] ?? 99;
-      const rankB = SEVERITY_RANK[(b.severity ?? "INFO").toUpperCase()] ?? 99;
-      if (rankA !== rankB) {
-        return rankA - rankB;
-      }
-      if (a.is_vulnerability !== b.is_vulnerability) {
-        return a.is_vulnerability ? -1 : 1;
-      }
-      return (a.endpoint ?? "").localeCompare(b.endpoint ?? "");
-    });
-  }, [report, findingFilter]);
+    if (findingFilter === "vulnerabilities") {
+      const groups = groupFindingsByEndpoint(filtered);
+      return groups
+        .map((group) => ({
+          ...group,
+          securityTests: group.securityTests.filter((t) => t.is_vulnerability),
+          rateLimitFinding: group.rateLimitFinding?.is_vulnerability
+            ? group.rateLimitFinding
+            : undefined,
+          testCount:
+            group.securityTests.filter((t) => t.is_vulnerability).length +
+            (group.rateLimitFinding?.is_vulnerability ? 1 : 0),
+          vulnerabilityCount:
+            group.securityTests.filter((t) => t.is_vulnerability).length +
+            (group.rateLimitFinding?.is_vulnerability ? 1 : 0),
+        }))
+        .filter((g) => g.testCount > 0);
+    }
+
+    return groupFindingsByEndpoint(filtered);
+  }, [allFindings, findingFilter]);
+
+  const rateLimitGroups = useMemo(
+    () => endpointGroups.filter((g) => g.rateLimitFinding),
+    [endpointGroups],
+  );
 
   const scanStatus = getScanStatus(vulnTotal, severityCounts);
   const StatusIcon = scanStatus.icon;
@@ -215,13 +242,39 @@ export function ScanReportView({
         )}
       </div>
 
+      {rateLimitGroups.length > 0 && findingFilter === "all" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Gauge className="size-4" />
+              Rate limiting check
+            </CardTitle>
+            <CardDescription>
+              One burst test per endpoint — did the API throttle rapid requests?
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {rateLimitGroups.map((group) => (
+              <RateLimitSummaryCard
+                key={`rl-${group.endpoint}`}
+                group={group}
+                onViewDetails={() =>
+                  group.rateLimitFinding &&
+                  setDetailFinding(group.rateLimitFinding)
+                }
+              />
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-base">Findings</CardTitle>
+            <CardTitle className="text-base">Results by endpoint</CardTitle>
             <CardDescription>
-              {findings.length} result{findings.length === 1 ? "" : "s"}
-              {findingFilter === "vulnerabilities" ? " · vulnerabilities only" : ""}
+              {endpointGroups.length} endpoint{endpointGroups.length === 1 ? "" : "s"}
+              {findingFilter === "vulnerabilities" ? " with issues" : " tested"}
             </CardDescription>
           </div>
           <Tabs
@@ -229,26 +282,37 @@ export function ScanReportView({
             onValueChange={(value) => setFindingFilter(value as FindingFilter)}
           >
             <TabsList id={findingsFilterId}>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="vulnerabilities">Vulnerabilities</TabsTrigger>
+              <TabsTrigger value="all">All tests</TabsTrigger>
+              <TabsTrigger value="vulnerabilities">Issues only</TabsTrigger>
             </TabsList>
           </Tabs>
         </CardHeader>
         <CardContent>
-          {findings.length === 0 ? (
+          {endpointGroups.length === 0 ? (
             <EmptyFindings filter={findingFilter} vulnTotal={vulnTotal} />
           ) : (
-            <div className="space-y-3">
-              {findings.map((finding, index) => (
-                <FindingCard
-                  key={`${finding.endpoint}-${finding.attack_type}-${index}`}
-                  finding={finding}
+            <div className="space-y-4">
+              {endpointGroups.map((group) => (
+                <EndpointResultsGroup
+                  key={group.endpoint}
+                  group={group}
+                  onViewDetails={setDetailFinding}
                 />
               ))}
             </div>
           )}
         </CardContent>
       </Card>
+
+      <FindingDetailDialog
+        finding={detailFinding}
+        open={detailFinding !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDetailFinding(null);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -445,117 +509,246 @@ function EmptyFindings({
   );
 }
 
-function FindingCard({ finding }: { finding: ReportFinding }) {
-  const [expanded, setExpanded] = useState(false);
-  const severity = (finding.severity ?? "INFO").toUpperCase();
-  const method = parseMethod(finding.endpoint);
-  const path = parsePath(finding.endpoint);
-  const hasDetails = Boolean(finding.payload || finding.response_body || finding.injection_point);
+function RateLimitSummaryCard({
+  group,
+  onViewDetails,
+}: {
+  group: EndpointGroup;
+  onViewDetails: () => void;
+}) {
+  const finding = group.rateLimitFinding!;
+  const verdict = getRateLimitVerdict(finding);
+  const VerdictIcon =
+    verdict.status === "protected"
+      ? ShieldCheck
+      : verdict.status === "missing"
+        ? ShieldX
+        : AlertTriangle;
 
   return (
-    <article
+    <div
       className={cn(
-        "overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md",
-        "ring-1 ring-inset",
-        SEVERITY_RING_COLORS[severity] ?? SEVERITY_RING_COLORS.INFO,
-        finding.is_vulnerability && "border-l-4",
-        finding.is_vulnerability && severity === "CRITICAL" && "border-l-red-500",
-        finding.is_vulnerability && severity === "HIGH" && "border-l-orange-500",
-        finding.is_vulnerability && severity === "MEDIUM" && "border-l-amber-500",
-        finding.is_vulnerability && severity === "LOW" && "border-l-sky-500",
-        finding.is_vulnerability &&
-          !["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(severity) &&
-          "border-l-zinc-400",
+        "rounded-xl border p-4",
+        verdict.status === "protected" &&
+          "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20",
+        verdict.status === "missing" &&
+          "border-red-200 bg-red-50/50 dark:border-red-900 dark:bg-red-950/20",
+        verdict.status === "inconclusive" &&
+          "border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20",
       )}
     >
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
+      <div className="flex items-start gap-3">
+        <VerdictIcon
+          className={cn(
+            "mt-0.5 size-5 shrink-0",
+            verdict.status === "protected" && "text-emerald-600",
+            verdict.status === "missing" && "text-red-600",
+            verdict.status === "inconclusive" && "text-amber-600",
+          )}
+        />
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            {method && <MethodBadge method={method} />}
-            <code className="truncate rounded-md bg-muted px-2 py-0.5 font-mono text-sm">
-              {path || finding.endpoint || "—"}
-            </code>
-            {finding.is_vulnerability ? (
-              <Badge variant="destructive" className="gap-1">
-                <Bug className="size-3" />
-                Vulnerability
-              </Badge>
-            ) : (
-              <Badge variant="secondary">Info</Badge>
-            )}
+            {group.method && <MethodBadge method={group.method} />}
+            <code className="truncate font-mono text-sm">{group.path}</code>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Badge variant="outline" className="font-normal">
-              {finding.attack_type || "Unknown attack"}
-            </Badge>
-            {finding.injection_point && (
-              <span className="text-muted-foreground">
-                via <span className="font-medium text-foreground">{finding.injection_point}</span>
-              </span>
-            )}
-          </div>
-
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {finding.reason || "No classification reason provided."}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-row items-center gap-2 sm:flex-col sm:items-end">
-          <SeverityBadge severity={finding.severity} />
-          <StatusCodeBadge code={finding.status_code} />
-        </div>
-      </div>
-
-      {hasDetails && (
-        <div className="border-t bg-muted/20 px-4 py-2">
+          <p className="font-semibold text-sm">{verdict.title}</p>
+          <p className="text-sm text-muted-foreground">{verdict.description}</p>
           <Button
             type="button"
-            variant="ghost"
+            variant="link"
             size="sm"
-            className="h-8 gap-1 px-2 text-xs text-muted-foreground"
-            onClick={() => setExpanded((prev) => !prev)}
+            className="h-auto px-0 text-xs"
+            onClick={onViewDetails}
           >
-            {expanded ? (
-              <>
-                <ChevronUp className="size-3.5" />
-                Hide details
-              </>
-            ) : (
-              <>
-                <ChevronDown className="size-3.5" />
-                Show payload & response
-              </>
-            )}
+            View burst details
+            <ExternalLink className="ml-1 size-3" />
           </Button>
-
-          {expanded && (
-            <div className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
-              {finding.payload && (
-                <DetailBlock label="Payload" value={finding.payload} />
-              )}
-              {finding.response_body && (
-                <DetailBlock label="Response" value={finding.response_body} />
-              )}
-            </div>
-          )}
         </div>
-      )}
-    </article>
+      </div>
+    </div>
   );
 }
 
-function DetailBlock({ label, value }: { label: string; value: string }) {
+function EndpointResultsGroup({
+  group,
+  onViewDetails,
+}: {
+  group: EndpointGroup;
+  onViewDetails: (finding: ReportFinding) => void;
+}) {
+  const securityCount = group.securityTests.length;
+  const hasRateLimit = Boolean(group.rateLimitFinding);
+
   return (
-    <div className="space-y-1">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-      <pre className="max-h-32 overflow-auto rounded-lg border bg-background p-2 font-mono text-xs">
-        {value}
-      </pre>
+    <details
+      open
+      className="group/endpoint overflow-hidden rounded-xl border bg-card shadow-sm"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 marker:content-none [&::-webkit-details-marker]:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/endpoint:rotate-90" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              {group.method && <MethodBadge method={group.method} />}
+              <code className="truncate font-mono text-sm font-medium">{group.path}</code>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {securityCount} security test{securityCount === 1 ? "" : "s"}
+              {hasRateLimit ? " + rate limit check" : ""}
+              {group.vulnerabilityCount > 0 &&
+                ` · ${group.vulnerabilityCount} issue${group.vulnerabilityCount === 1 ? "" : "s"}`}
+            </p>
+          </div>
+        </div>
+        {group.vulnerabilityCount > 0 ? (
+          <Badge variant="destructive">{group.vulnerabilityCount} issues</Badge>
+        ) : (
+          <Badge variant="secondary" className="gap-1">
+            <CheckCircle2 className="size-3" />
+            All clear
+          </Badge>
+        )}
+      </summary>
+
+      <div className="border-t">
+        {hasRateLimit && group.rateLimitFinding && (
+          <RateLimitTestRow
+            finding={group.rateLimitFinding}
+            onViewDetails={() => onViewDetails(group.rateLimitFinding!)}
+          />
+        )}
+
+        {group.securityTests.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Security test</th>
+                  <th className="px-4 py-2.5 font-medium">Where</th>
+                  <th className="px-4 py-2.5 font-medium">Outcome</th>
+                  <th className="px-4 py-2.5 font-medium">HTTP</th>
+                  <th className="px-4 py-2.5 font-medium" />
+                </tr>
+              </thead>
+              <tbody>
+                {group.securityTests.map((finding, index) => (
+                  <SecurityTestRow
+                    key={`${finding.attack_type}-${index}`}
+                    finding={finding}
+                    onViewDetails={() => onViewDetails(finding)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {group.securityTests.length === 0 && !hasRateLimit && (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+            No tests match this filter for this endpoint.
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function RateLimitTestRow({
+  finding,
+  onViewDetails,
+}: {
+  finding: ReportFinding;
+  onViewDetails: () => void;
+}) {
+  const verdict = getRateLimitVerdict(finding);
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between",
+        verdict.status === "protected" && "bg-emerald-50/40 dark:bg-emerald-950/10",
+        verdict.status === "missing" && "bg-red-50/40 dark:bg-red-950/10",
+      )}
+    >
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Gauge className="size-4 text-muted-foreground" />
+          <span className="font-medium">Rate limiting</span>
+          <RateLimitStatusBadge verdict={verdict} />
+        </div>
+        <p className="text-sm text-muted-foreground">{verdict.description}</p>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={onViewDetails}>
+        View details
+      </Button>
     </div>
   );
+}
+
+function SecurityTestRow({
+  finding,
+  onViewDetails,
+}: {
+  finding: ReportFinding;
+  onViewDetails: () => void;
+}) {
+  return (
+    <tr className="border-b last:border-b-0 align-top hover:bg-muted/20">
+      <td className="px-4 py-3 font-medium">
+        {formatAttackType(finding.attack_type)}
+      </td>
+      <td className="px-4 py-3 text-muted-foreground">
+        {formatInjectionPoint(finding.injection_point)}
+      </td>
+      <td className="px-4 py-3">
+        <TestOutcome finding={finding} />
+        <p className="mt-1 max-w-xs text-xs text-muted-foreground line-clamp-2">
+          {finding.reason}
+        </p>
+      </td>
+      <td className="px-4 py-3">
+        <StatusCodeBadge code={finding.status_code} />
+      </td>
+      <td className="px-4 py-3 text-right">
+        {hasPayloadOrResponse(finding) && (
+          <Button type="button" variant="ghost" size="sm" onClick={onViewDetails}>
+            Details
+          </Button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function TestOutcome({ finding }: { finding: ReportFinding }) {
+  if (finding.is_vulnerability) {
+    return (
+      <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-300">
+        <XCircle className="size-3.5" />
+        <span className="text-xs font-medium">Issue found</span>
+        <SeverityBadge severity={finding.severity} />
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+      <CheckCircle2 className="size-3.5" />
+      <span className="text-xs font-medium">Passed</span>
+    </span>
+  );
+}
+
+function RateLimitStatusBadge({ verdict }: { verdict: RateLimitVerdict }) {
+  if (verdict.status === "protected") {
+    return (
+      <Badge className="bg-emerald-600 hover:bg-emerald-600">Protected</Badge>
+    );
+  }
+  if (verdict.status === "missing") {
+    return <Badge variant="destructive">Not protected</Badge>;
+  }
+  return <Badge variant="secondary">Unclear</Badge>;
 }
 
 function MethodBadge({ method }: { method: string }) {
@@ -602,17 +795,3 @@ function StatusCodeBadge({ code }: { code: number | undefined }) {
   );
 }
 
-function parseMethod(endpoint: string | undefined) {
-  if (!endpoint) {
-    return "";
-  }
-  const match = endpoint.match(/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s/i);
-  return match ? match[1].toUpperCase() : "";
-}
-
-function parsePath(endpoint: string | undefined) {
-  if (!endpoint) {
-    return "";
-  }
-  return endpoint.replace(/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+/i, "").trim();
-}

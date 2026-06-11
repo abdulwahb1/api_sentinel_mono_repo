@@ -15,6 +15,7 @@ from app.services import get_generator
 from app.storage import save_report
 from app.services.classifier import classify_results
 from app.services.docker_runner import run_security_tests
+from app.services.rate_limit import append_rate_limit_cases, parse_burst_size
 from app.services.risk_engine import score_endpoints
 
 
@@ -127,6 +128,8 @@ def trigger_scan():
       - OR endpoints: list[{"method","path","..."}] (direct override)
       - base_url: str (optional, overrides target API URL for all endpoints)
       - auth: {"type":"bearer","token":"..."} (required only if selected endpoints need auth)
+      - check_rate_limiting: bool (optional, default true — burst traffic per endpoint)
+      - rate_limit_burst_size: int (optional, 5–40, default 25)
     """
     try:
         body = request.get_json(silent=True) or {}
@@ -181,12 +184,19 @@ def trigger_scan():
         if base_url_override:
             endpoints = _apply_base_url_override(endpoints, base_url_override)
 
+        check_rate_limiting = body.get("check_rate_limiting", True)
+        if not isinstance(check_rate_limiting, bool):
+            check_rate_limiting = True
+        burst_size = parse_burst_size(str(body.get("rate_limit_burst_size") or ""))
+
         log.info(
-            "── SCAN START ── upload=%s endpoints=%d base_url=%s auth=%s",
+            "── SCAN START ── upload=%s endpoints=%d base_url=%s auth=%s rate_limit=%s burst=%d",
             upload_id,
             len(endpoints),
             base_url_override or (endpoints[0].get("base_url") if endpoints else None),
             "set" if bearer_auth else "none",
+            check_rate_limiting,
+            burst_size,
         )
         scan_t0 = time.perf_counter()
 
@@ -199,6 +209,11 @@ def trigger_scan():
         # enriched list back into risks["endpoints"] so it persists inside
         # the existing `risks` jsonb column (no schema change needed).
         enriched_endpoints = _generate_test_cases(risks.get("endpoints", []))
+        enriched_endpoints = append_rate_limit_cases(
+            enriched_endpoints,
+            enabled=check_rate_limiting,
+            burst_size=burst_size,
+        )
         risks["endpoints"] = enriched_endpoints
         test_cases_total = sum(len(ep.get("test_cases") or []) for ep in enriched_endpoints)
         log.info("generation done: %d test cases across %d endpoints", test_cases_total, len(enriched_endpoints))

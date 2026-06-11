@@ -329,6 +329,8 @@ export default function UploadPage() {
   const [isSavingSelection, setIsSavingSelection] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isFetchingReport, setIsFetchingReport] = useState(false);
+  const [checkRateLimiting, setCheckRateLimiting] = useState(true);
+  const [rateLimitBurstSize, setRateLimitBurstSize] = useState(25);
   const bearerInputRef = useRef<HTMLInputElement>(null);
 
   const maxAccessibleStep = getMaxAccessibleStep({
@@ -588,7 +590,11 @@ export default function UploadPage() {
         throw new Error("Upload first to get an upload id.");
       }
 
-      const scanPayload: Record<string, unknown> = { upload_id: uploadId };
+      const scanPayload: Record<string, unknown> = {
+        upload_id: uploadId,
+        check_rate_limiting: checkRateLimiting,
+        rate_limit_burst_size: rateLimitBurstSize,
+      };
       if (targetBaseUrl) {
         scanPayload.base_url = targetBaseUrl;
       }
@@ -765,6 +771,10 @@ export default function UploadPage() {
               setBearerToken={setBearerToken}
               targetBaseUrl={targetBaseUrl}
               selectedRoutes={selectedRoutes}
+              checkRateLimiting={checkRateLimiting}
+              setCheckRateLimiting={setCheckRateLimiting}
+              rateLimitBurstSize={rateLimitBurstSize}
+              setRateLimitBurstSize={setRateLimitBurstSize}
             />
           )}
 

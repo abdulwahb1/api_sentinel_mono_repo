@@ -19,6 +19,18 @@ export type HistoryListResponse = {
   total: number;
 };
 
+export type BurstStats = {
+  request_count?: number;
+  success?: number;
+  rate_limited?: number;
+  throttled_other?: number;
+  errors?: number;
+  status_codes?: Record<string, number>;
+  rate_limit_headers?: string[];
+  first_rate_limit_at?: number | null;
+  elapsed_ms_total?: number;
+};
+
 export type ReportFinding = {
   endpoint?: string;
   attack_type?: string;
@@ -29,6 +41,7 @@ export type ReportFinding = {
   severity?: string;
   reason?: string;
   response_body?: string;
+  burst_stats?: BurstStats;
 };
 
 export type ScanReport = {

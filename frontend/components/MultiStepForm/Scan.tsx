@@ -1,4 +1,7 @@
 import React, { RefObject } from "react";
+import { Gauge } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 
 type SelectedRoute = {
   index: number;
@@ -13,6 +16,10 @@ interface ScanProps {
   setBearerToken: (bearerToken: string) => void;
   targetBaseUrl: string;
   selectedRoutes: SelectedRoute[];
+  checkRateLimiting: boolean;
+  setCheckRateLimiting: (value: boolean) => void;
+  rateLimitBurstSize: number;
+  setRateLimitBurstSize: (value: number) => void;
 }
 
 const Scan = ({
@@ -22,6 +29,10 @@ const Scan = ({
   setBearerToken,
   targetBaseUrl,
   selectedRoutes,
+  checkRateLimiting,
+  setCheckRateLimiting,
+  rateLimitBurstSize,
+  setRateLimitBurstSize,
 }: ScanProps) => {
   return (
     <>
@@ -56,6 +67,57 @@ const Scan = ({
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
+        <div className="flex items-start gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Gauge className="size-4" />
+          </div>
+          <div className="flex-1 space-y-3">
+            <div>
+              <p className="text-sm font-medium">Rate limiting check</p>
+              <p className="text-xs text-muted-foreground">
+                Sends a rapid burst of identical requests per endpoint to detect
+                missing throttling (429, Retry-After, X-RateLimit headers).
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="check-rate-limiting"
+                checked={checkRateLimiting}
+                onCheckedChange={(checked) =>
+                  setCheckRateLimiting(checked === true)
+                }
+              />
+              <Label htmlFor="check-rate-limiting" className="text-sm">
+                Check rate limiting
+              </Label>
+            </div>
+            {checkRateLimiting && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Label htmlFor="burst-size" className="text-xs text-muted-foreground">
+                  Burst size
+                </Label>
+                <input
+                  id="burst-size"
+                  type="number"
+                  min={5}
+                  max={40}
+                  value={rateLimitBurstSize}
+                  onChange={(event) => {
+                    const next = Number(event.target.value);
+                    if (!Number.isNaN(next)) {
+                      setRateLimitBurstSize(Math.min(40, Math.max(5, next)));
+                    }
+                  }}
+                  className="h-8 w-20 rounded-lg border border-input bg-background px-2 text-sm"
+                />
+                <span className="text-xs text-muted-foreground">requests (5–40)</span>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {requiresAuth && (
