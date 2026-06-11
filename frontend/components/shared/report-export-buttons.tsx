@@ -35,17 +35,17 @@ export function ReportExportButtons({
     }
   }
 
-  function handlePdf() {
+  async function handlePdf() {
     setExporting(true);
     try {
-      downloadReportPdf(report!);
+      await downloadReportPdf(report!);
       toast.success("Print dialog opened — choose Save as PDF.");
     } catch (error) {
       try {
-        downloadReportHtml(report!);
+        await downloadReportHtml(report!);
         toast.message("Print dialog unavailable", {
           description:
-            "Downloaded an HTML report instead. Open it and use Print → Save as PDF.",
+            "Downloaded a branded HTML report instead. Open it and use Print → Save as PDF.",
         });
       } catch {
         toast.error(
