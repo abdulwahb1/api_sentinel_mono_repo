@@ -140,6 +140,24 @@ def trigger_scan():
             check_rate_limiting,
             burst_size,
         )
+        env_profile_id = body.get("env_profile_id")
+        env_profile_name = None
+        if env_profile_id:
+            prof_resp = (
+                supabase.table("env_profiles")
+                .select("id,name,base_url")
+                .eq("id", env_profile_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+            prof_rows = getattr(prof_resp, "data", None) or []
+            if prof_rows:
+                env_profile_name = prof_rows[0].get("name")
+                if not base_url_override:
+                    base_url_override = prof_rows[0].get("base_url")
+                    endpoints = _apply_base_url_override(endpoints, base_url_override)
+
         report = execute_scan(
             endpoints=endpoints,
             bearer_auth=bearer_auth,
@@ -151,6 +169,8 @@ def trigger_scan():
             persist=True,
             supabase=supabase,
             settings=settings,
+            env_profile_id=str(env_profile_id) if env_profile_id else None,
+            env_profile_name=env_profile_name,
         )
 
         return _json_response(True, {"id": report["id"], "report": report}, None, 201)

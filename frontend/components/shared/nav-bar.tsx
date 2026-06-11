@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { signOutAndRedirect } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/client";
 import { LogOut, Settings } from "lucide-react";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { PrimaryActionButton } from "./primary-action-button";
 import { SearchBar } from "./search-bar";
 import NotificationDropdown from "./notification-dropdown";
@@ -51,10 +53,14 @@ export function NavBar() {
   }, []);
 
   return (
-    <div className="flex items-center justify-between rounded-xl bg-white px-4 py-3 shadow-sm mb-4">
-      <SearchBar />
+    <div className="mb-4 flex items-center justify-between rounded-xl border bg-card px-4 py-3 shadow-sm">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <SidebarTrigger className="shrink-0" />
+        <SearchBar />
+      </div>
 
       <div className="ml-4 flex items-center gap-1">
+        <ThemeToggle className="mr-1" />
         <div className="flex items-center gap-2">
           <PrimaryActionButton
             iconSrc="/icons/plus.png"

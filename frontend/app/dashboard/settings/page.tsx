@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Gauge, LogOut, Server, User } from "lucide-react";
+import { Gauge, LogOut, Moon, Server, Sun, User } from "lucide-react";
+import { useTheme } from "next-themes";
+import { EnvProfilesCard } from "@/components/settings/env-profiles-card";
+import { NotificationsCard } from "@/components/settings/notifications-card";
 import { API_BASE_URL } from "@/lib/api/backend";
 import { signOutAndRedirect } from "@/lib/auth/sign-out";
 import {
@@ -28,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function SettingsPage() {
+  const { theme, setTheme } = useTheme();
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [loadingUser, setLoadingUser] = useState(true);
@@ -354,6 +358,45 @@ export default function SettingsPage() {
             </div>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              {theme === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
+              Appearance
+            </CardTitle>
+            <CardDescription>Theme preference for the dashboard</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant={theme === "light" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTheme("light")}
+            >
+              Light
+            </Button>
+            <Button
+              type="button"
+              variant={theme === "dark" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTheme("dark")}
+            >
+              Dark
+            </Button>
+            <Button
+              type="button"
+              variant={theme === "system" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTheme("system")}
+            >
+              System
+            </Button>
+          </CardContent>
+        </Card>
+
+        <EnvProfilesCard />
+        <NotificationsCard />
 
         <Card>
           <CardHeader>

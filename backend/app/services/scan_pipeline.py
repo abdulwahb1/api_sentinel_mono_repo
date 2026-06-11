@@ -10,8 +10,10 @@ from typing import Any, Dict, List, Optional
 from app.services import get_generator
 from app.services.classifier import classify_results
 from app.services.docker_runner import run_security_tests
+from app.services.notifications import notify_scan_complete
 from app.services.rate_limit import append_rate_limit_cases, parse_burst_size
 from app.services.risk_engine import score_endpoints
+from app.services.suppressions import apply_suppressions_to_results, load_suppressed_fingerprints
 from app.storage import save_report
 
 log = logging.getLogger("app.scan")
@@ -77,6 +79,8 @@ def execute_scan(
     persist: bool = True,
     supabase=None,
     settings=None,
+    env_profile_id: Optional[str] = None,
+    env_profile_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     from flask import current_app
 
@@ -110,6 +114,11 @@ def execute_scan(
         auth=bearer_auth,
     )
     classified = classify_results(raw_results)
+
+    if user_id and supabase is not None:
+        suppressed = load_suppressed_fingerprints(supabase, user_id)
+        classified = apply_suppressions_to_results(classified, suppressed)
+
     classified_meta = classified.get("meta") or {}
 
     report_id = str(uuid.uuid4())
@@ -138,19 +147,25 @@ def execute_scan(
     if persist:
         save_report(report)
         if supabase is not None and user_id:
-            supabase.table(settings.report_index_table).insert(
-                {
-                    "id": report_id,
-                    "upload_id": upload_id,
-                    "user_id": user_id,
-                    "target_base_url": target_base_url,
-                    "endpoints_total": len(endpoints),
-                    "test_cases_total": test_cases_total,
-                    "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
-                    "severity_counts": severity_counts,
-                    "created_at": report["created_at"],
-                }
-            ).execute()
+            index_row = {
+                "id": report_id,
+                "upload_id": upload_id,
+                "user_id": user_id,
+                "target_base_url": target_base_url,
+                "endpoints_total": len(endpoints),
+                "test_cases_total": test_cases_total,
+                "vulnerabilities_total": classified_meta.get("vulnerabilities_total", 0),
+                "severity_counts": severity_counts,
+                "created_at": report["created_at"],
+            }
+            if env_profile_id:
+                index_row["env_profile_id"] = env_profile_id
+            if env_profile_name:
+                index_row["env_profile_name"] = env_profile_name
+            supabase.table(settings.report_index_table).insert(index_row).execute()
+
+        if supabase is not None:
+            notify_scan_complete(supabase=supabase, user_id=user_id, report=report)
 
     log.info(
         "── SCAN DONE ── report=%s cases=%d vulns=%d in %.2fs",

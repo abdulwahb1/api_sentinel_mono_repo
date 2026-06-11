@@ -22,6 +22,8 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
+from app.services.owasp_mapping import enrich_finding
+
 
 log = logging.getLogger("app.classifier")
 
@@ -629,7 +631,7 @@ def classify_results(raw_results: Dict[str, Any]) -> Dict[str, Any]:
             severity,
             label["reason"],
         )
-        findings_out.append({**f, **label})
+        findings_out.append(enrich_finding({**f, **label}))
 
     log.info(
         "classification done: %d findings | vulns=%d | severity_counts=%s",

@@ -27,6 +27,7 @@ import {
   parseApiMessage,
 } from "@/lib/api/backend";
 import { notifyScanComplete } from "@/lib/notifications-store";
+import { listEnvProfiles, type EnvProfile } from "@/lib/env-profiles";
 import { loadScanPreferences } from "@/lib/scan-preferences";
 import { cn } from "@/lib/utils";
 
@@ -333,7 +334,15 @@ export default function UploadPage() {
   const [isFetchingReport, setIsFetchingReport] = useState(false);
   const [checkRateLimiting, setCheckRateLimiting] = useState(true);
   const [rateLimitBurstSize, setRateLimitBurstSize] = useState(25);
+  const [envProfiles, setEnvProfiles] = useState<EnvProfile[]>([]);
+  const [selectedEnvProfileId, setSelectedEnvProfileId] = useState("");
   const bearerInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void listEnvProfiles()
+      .then(setEnvProfiles)
+      .catch(() => setEnvProfiles([]));
+  }, []);
 
   useEffect(() => {
     const prefs = loadScanPreferences();
@@ -607,7 +616,9 @@ export default function UploadPage() {
         check_rate_limiting: checkRateLimiting,
         rate_limit_burst_size: rateLimitBurstSize,
       };
-      if (targetBaseUrl) {
+      if (selectedEnvProfileId) {
+        scanPayload.env_profile_id = selectedEnvProfileId;
+      } else if (targetBaseUrl) {
         scanPayload.base_url = targetBaseUrl;
       }
       if (requiresAuth) {
@@ -782,13 +793,37 @@ export default function UploadPage() {
             />
           )}
 
+          {currentStep === 4 && envProfiles.length > 0 && (
+            <div className="mb-4 space-y-1">
+              <label htmlFor="env-profile" className="text-sm font-medium">
+                Environment profile (optional)
+              </label>
+              <select
+                id="env-profile"
+                value={selectedEnvProfileId}
+                onChange={(e) => setSelectedEnvProfileId(e.target.value)}
+                className="w-full max-w-md rounded-md border bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Use target from step 3</option>
+                {envProfiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.name} — {profile.base_url}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {currentStep === 4 && (
             <Scan
               requiresAuth={requiresAuth}
               bearerInputRef={bearerInputRef}
               bearerToken={bearerToken}
               setBearerToken={setBearerToken}
-              targetBaseUrl={targetBaseUrl}
+              targetBaseUrl={
+                envProfiles.find((p) => p.id === selectedEnvProfileId)?.base_url ||
+                targetBaseUrl
+              }
               selectedRoutes={selectedRoutes}
               checkRateLimiting={checkRateLimiting}
               setCheckRateLimiting={setCheckRateLimiting}

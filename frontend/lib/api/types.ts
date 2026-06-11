@@ -42,6 +42,28 @@ export type ReportFinding = {
   reason?: string;
   response_body?: string;
   burst_stats?: BurstStats;
+  owasp_id?: string | null;
+  owasp_name?: string | null;
+  suppressed?: boolean;
+  suppression_reason?: string;
+};
+
+export type InventoryItem = {
+  upload_id: string;
+  title: string;
+  filename?: string | null;
+  spec_version?: string | null;
+  endpoints_count: number;
+  uploaded_at?: string;
+  last_scan_at?: string | null;
+  last_scan_id?: string | null;
+  last_target_url?: string | null;
+  last_vulnerabilities?: number | null;
+};
+
+export type InventoryResponse = {
+  items: InventoryItem[];
+  total: number;
 };
 
 export type ScanReport = {

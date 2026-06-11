@@ -90,6 +90,13 @@ const STATIC_ITEMS: SearchItem[] = [
     group: "Pages",
   },
   {
+    id: "inventory",
+    label: "API inventory",
+    description: "Uploaded specs and last scans",
+    href: "/dashboard/inventory",
+    group: "Pages",
+  },
+  {
     id: "history",
     label: "Scan history",
     description: "Past security reports",

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import {
   ChartPie,
   ChevronUp,
+  Database,
   FileText,
   GitCompare,
   HelpCircle,
@@ -25,6 +26,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
 } from "@/components/ui/sidebar";
 import {
   Popover,
@@ -45,6 +47,7 @@ type NavItem = {
 const navItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: ChartPie },
   { label: "Upload API", href: "/dashboard/upload-api", icon: Upload },
+  { label: "API inventory", href: "/dashboard/inventory", icon: Database },
   { label: "Scan history", href: "/dashboard/history", icon: FileText },
   { label: "Compare scans", href: "/dashboard/history/compare", icon: GitCompare },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
@@ -87,27 +90,30 @@ export function AppSidebar() {
   }, []);
 
   return (
-    <Sidebar className="sidebar-active-iq">
-      <SidebarHeader className="space-y-3 border-b border-sidebar-border px-3 py-4">
-        <Link href="/dashboard" className="block px-1">
+    <Sidebar collapsible="icon" className="sidebar-active-iq">
+      <SidebarHeader className="space-y-2 border-b border-sidebar-border px-2 py-3 group-data-[collapsible=icon]:px-1">
+        <Link href="/dashboard" className="flex items-center gap-2 px-1">
           <Image
             src="/api-sentinel-logo-1.png"
             alt="API Sentinel"
             width={112}
             height={32}
-            className="object-contain object-left"
+            className="object-contain object-left group-data-[collapsible=icon]:hidden"
             priority
           />
+          <span className="hidden size-8 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary group-data-[collapsible=icon]:flex">
+            AS
+          </span>
         </Link>
-        <Button asChild size="sm" className="w-full">
-          <Link href="/dashboard/upload-api">
+        <Button asChild size="sm" className="w-full group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0">
+          <Link href="/dashboard/upload-api" title="New scan">
             <Plus className="size-4" />
-            New scan
+            <span className="group-data-[collapsible=icon]:hidden">New scan</span>
           </Link>
         </Button>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 py-3">
+      <SidebarContent className="px-1 py-2">
         <SidebarGroup className="p-0">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
@@ -118,19 +124,20 @@ export function AppSidebar() {
                     {active && (
                       <span
                         aria-hidden
-                        className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-primary"
+                        className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-primary group-data-[collapsible=icon]:hidden"
                       />
                     )}
                     <SidebarMenuButton
                       asChild
                       isActive={active}
+                      tooltip={item.label}
                       className={cn(
                         "h-9 rounded-md px-3 text-sm font-normal",
-                        "data-[active=true]:bg-primary/[0.07] data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:shadow-none",
+                        "data-[active=true]:bg-primary/[0.07] data-[active=true]:font-medium data-[active=true]:text-foreground",
                         !active && "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      <Link href={item.href} className="flex items-center gap-2.5">
+                      <Link href={item.href}>
                         <item.icon
                           className={cn(
                             "size-4 shrink-0",
@@ -153,13 +160,13 @@ export function AppSidebar() {
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:justify-center"
               aria-label="Account menu"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                 {userName.slice(0, 1).toUpperCase() || "?"}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
                 <span className="block truncate text-sm font-medium text-foreground">
                   {userName || "Account"}
                 </span>
@@ -169,7 +176,7 @@ export function AppSidebar() {
                   </span>
                 )}
               </span>
-              <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
+              <ChevronUp className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
             </button>
           </PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-56 p-1">
@@ -191,6 +198,7 @@ export function AppSidebar() {
           </PopoverContent>
         </Popover>
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

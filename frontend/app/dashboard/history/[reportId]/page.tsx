@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { apiFetchJson } from "@/lib/api/backend";
 import type { ScanReport } from "@/lib/api/types";
 import { ScanReportView } from "@/components/shared/scan-report-view";
+import { ShareReportButton } from "@/components/shared/share-report-button";
 import { Button } from "@/components/ui/button";
 
 export default function ReportDetailPage() {
@@ -56,13 +57,14 @@ export default function ReportDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 p-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="outline" size="sm">
           <Link href="/dashboard/history">
             <ArrowLeft className="mr-1 size-4" />
             Back to history
           </Link>
         </Button>
+        {report && <ShareReportButton reportId={report.id} />}
       </div>
 
       {loading && (

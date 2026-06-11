@@ -32,10 +32,10 @@ export function compareReports(
   reportB: ScanReport,
 ): ReportComparison {
   const vulnsA = (reportA.results?.findings ?? []).filter(
-    (f) => f.is_vulnerability,
+    (f) => f.is_vulnerability && !f.suppressed,
   );
   const vulnsB = (reportB.results?.findings ?? []).filter(
-    (f) => f.is_vulnerability,
+    (f) => f.is_vulnerability && !f.suppressed,
   );
 
   const mapA = new Map(vulnsA.map((f) => [findingKey(f), f]));

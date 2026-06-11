@@ -8,9 +8,14 @@ from flask_cors import CORS
 from app.config import load_settings
 from app.db import init_supabase
 from app.routes.ci import ci_bp
+from app.routes.env_profiles import env_bp
 from app.routes.history import history_bp
+from app.routes.inventory import inventory_bp
+from app.routes.notifications_settings import notifications_bp
+from app.routes.public_report import public_bp
 from app.routes.report import report_bp
 from app.routes.scan import scan_bp
+from app.routes.suppressions import suppressions_bp
 from app.routes.upload import upload_bp
 
 
@@ -68,7 +73,12 @@ def create_app() -> Flask:
     app.register_blueprint(scan_bp)
     app.register_blueprint(ci_bp)
     app.register_blueprint(report_bp)
+    app.register_blueprint(public_bp)
     app.register_blueprint(history_bp)
+    app.register_blueprint(env_bp)
+    app.register_blueprint(inventory_bp)
+    app.register_blueprint(suppressions_bp)
+    app.register_blueprint(notifications_bp)
 
     @app.get("/health")
     def health():

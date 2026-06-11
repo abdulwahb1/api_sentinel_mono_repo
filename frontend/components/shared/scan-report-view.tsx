@@ -729,6 +729,11 @@ function TestOutcome({ finding }: { finding: ReportFinding }) {
         <XCircle className="size-3.5" />
         <span className="text-xs font-medium">Issue found</span>
         <SeverityBadge severity={finding.severity} />
+        {finding.owasp_id && (
+          <Badge variant="outline" className="text-[10px]">
+            {finding.owasp_id}
+          </Badge>
+        )}
       </span>
     );
   }

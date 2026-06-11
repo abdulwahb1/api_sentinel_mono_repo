@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { Ban } from "lucide-react";
+import { toast } from "sonner";
 import type { ReportFinding } from "@/lib/api/types";
+import { suppressFinding } from "@/lib/suppressions-api";
 import {
   formatAttackType,
   formatInjectionPoint,
@@ -18,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 type FindingDetailDialogProps = {
   finding: ReportFinding | null;
@@ -30,8 +35,25 @@ export function FindingDetailDialog({
   open,
   onOpenChange,
 }: FindingDetailDialogProps) {
+  const [suppressing, setSuppressing] = useState(false);
+
   if (!finding) {
     return null;
+  }
+
+  async function handleSuppress() {
+    setSuppressing(true);
+    try {
+      await suppressFinding(finding!, "Marked as false positive");
+      toast.success("Finding suppressed for future scans and comparisons.");
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to suppress finding.",
+      );
+    } finally {
+      setSuppressing(false);
+    }
   }
 
   const method = parseMethod(finding.endpoint);
@@ -55,6 +77,15 @@ export function FindingDetailDialog({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <SeverityBadge severity={finding.severity} />
+            {finding.owasp_id && (
+              <Badge variant="outline" title={finding.owasp_name ?? undefined}>
+                {finding.owasp_id}
+                {finding.owasp_name ? ` · ${finding.owasp_name}` : ""}
+              </Badge>
+            )}
+            {finding.suppressed && (
+              <Badge variant="secondary">Suppressed</Badge>
+            )}
             {finding.status_code != null && (
               <Badge variant="outline" className="font-mono tabular-nums">
                 HTTP {finding.status_code}
@@ -112,6 +143,19 @@ export function FindingDetailDialog({
 
           {isRateLimit && finding.response_body && (
             <DetailSection label="Burst log" value={finding.response_body} />
+          )}
+
+          {finding.is_vulnerability && !finding.suppressed && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleSuppress()}
+              disabled={suppressing}
+            >
+              <Ban className="mr-1 size-3.5" />
+              {suppressing ? "Saving…" : "Mark as false positive"}
+            </Button>
           )}
         </div>
       </DialogContent>
