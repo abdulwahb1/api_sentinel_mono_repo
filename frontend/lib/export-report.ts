@@ -66,7 +66,18 @@ function severityStyle(severity: string | undefined) {
   return `background:${BRAND.surface};color:${BRAND.muted};border:1px solid ${BRAND.border};`;
 }
 
-function scanStatusLabel(vulnTotal: number, severityCounts: SeverityCounts = {}) {
+function scanStatusLabel(
+  vulnTotal: number,
+  severityCounts: SeverityCounts = {},
+  scanInconclusive = false,
+) {
+  if (scanInconclusive) {
+    return {
+      title: "Scan inconclusive — target unreachable",
+      tone: "#b45309",
+      bg: "#fffbeb",
+    };
+  }
   const critical = Number(severityCounts.CRITICAL ?? 0);
   const high = Number(severityCounts.HIGH ?? 0);
   if (critical > 0) {
@@ -104,7 +115,11 @@ function buildPrintableHtml(report: ScanReport, logoDataUrl: string | null) {
   const findings = report.results?.findings ?? [];
   const vulnTotal = summary?.vulnerabilities_total ?? 0;
   const severityCounts = summary?.severity_counts ?? {};
-  const status = scanStatusLabel(vulnTotal, severityCounts);
+  const status = scanStatusLabel(
+    vulnTotal,
+    severityCounts,
+    summary?.scan_inconclusive,
+  );
 
   const severitySummary = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
     .map((level) => {

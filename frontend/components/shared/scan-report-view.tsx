@@ -22,10 +22,12 @@ import {
   formatAttackType,
   formatInjectionPoint,
   getRateLimitVerdict,
+  getScanConnectivity,
   groupFindingsByEndpoint,
   hasPayloadOrResponse,
   type EndpointGroup,
   type RateLimitVerdict,
+  type ScanConnectivity,
 } from "@/lib/report-utils";
 import { cn } from "@/lib/utils";
 import { FindingDetailDialog } from "@/components/shared/finding-detail-dialog";
@@ -120,7 +122,17 @@ export function ScanReportView({
     [endpointGroups],
   );
 
-  const scanStatus = getScanStatus(vulnTotal, severityCounts);
+  const connectivity = useMemo(
+    () => getScanConnectivity(allFindings, summary),
+    [allFindings, summary],
+  );
+
+  const scanStatus = getScanStatus(
+    vulnTotal,
+    severityCounts,
+    connectivity,
+    summary?.target_base_url,
+  );
   const StatusIcon = scanStatus.icon;
 
   return (
@@ -319,9 +331,35 @@ export function ScanReportView({
   );
 }
 
-function getScanStatus(vulnTotal: number, counts: SeverityCounts) {
+function getScanStatus(
+  vulnTotal: number,
+  counts: SeverityCounts,
+  connectivity: ScanConnectivity,
+  targetUrl?: string | null,
+) {
   const critical = counts.CRITICAL ?? 0;
   const high = counts.HIGH ?? 0;
+
+  if (connectivity.scanInconclusive) {
+    const target = targetUrl || "the target API";
+    return {
+      title: "Scan inconclusive — could not reach target",
+      subtitle: `All ${connectivity.connectionErrors} test(s) failed to connect to ${target}. Start the API (e.g. on the configured port) and run the scan again.`,
+      icon: XCircle,
+      bannerClass:
+        "border-amber-200/80 bg-gradient-to-br from-amber-50 via-orange-50/90 to-yellow-50 text-amber-950 dark:border-amber-900 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-yellow-950/20 dark:text-amber-50",
+    };
+  }
+
+  if (!connectivity.targetReachable && connectivity.connectionErrors > 0) {
+    return {
+      title: "Partial scan — some requests could not connect",
+      subtitle: `${connectivity.connectionErrors} test(s) had connection errors and ${connectivity.successfulRequests} reached the target. Results may be incomplete.`,
+      icon: AlertTriangle,
+      bannerClass:
+        "border-amber-200/80 bg-gradient-to-br from-amber-50 via-yellow-50/80 to-orange-50 text-amber-950 dark:border-amber-900 dark:from-amber-950/40 dark:via-yellow-950/20 dark:to-orange-950/30 dark:text-amber-50",
+    };
+  }
 
   if (vulnTotal === 0) {
     return {
@@ -723,6 +761,15 @@ function SecurityTestRow({
 }
 
 function TestOutcome({ finding }: { finding: ReportFinding }) {
+  if (finding.connectivity_error) {
+    return (
+      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+        <XCircle className="size-3.5" />
+        <span className="text-xs font-medium">Connection failed</span>
+      </span>
+    );
+  }
+
   if (finding.is_vulnerability) {
     return (
       <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-300">

@@ -565,11 +565,14 @@ def _classify_one(finding: Dict[str, Any]) -> Dict[str, Any]:
         return _classify_rate_limiting(finding)
 
     if finding.get("error") or not finding.get("status_code"):
-        return _label(
-            is_vulnerability=False,
-            severity="INFO",
-            reason=finding.get("error") or "No response from target",
-        )
+        return {
+            **_label(
+                is_vulnerability=False,
+                severity="INFO",
+                reason=finding.get("error") or "No response from target",
+            ),
+            "connectivity_error": True,
+        }
 
     status = int(finding.get("status_code") or 0)
     body_lower = str(finding.get("response_body") or "").lower()
@@ -633,10 +636,21 @@ def classify_results(raw_results: Dict[str, Any]) -> Dict[str, Any]:
         )
         findings_out.append(enrich_finding({**f, **label}))
 
+    connection_errors = sum(1 for f in findings_out if f.get("connectivity_error"))
+    successful_requests = sum(
+        1
+        for f in findings_in
+        if not f.get("error") and int(f.get("status_code") or 0) > 0
+    )
+    total_cases = len(findings_out)
+    target_reachable = successful_requests > 0
+    scan_inconclusive = total_cases > 0 and connection_errors == total_cases
+
     log.info(
-        "classification done: %d findings | vulns=%d | severity_counts=%s",
+        "classification done: %d findings | vulns=%d | connection_errors=%d | severity_counts=%s",
         len(findings_out),
         vuln_total,
+        connection_errors,
         severity_counts,
     )
     return {
@@ -646,5 +660,9 @@ def classify_results(raw_results: Dict[str, Any]) -> Dict[str, Any]:
             **(raw_results.get("meta") or {}),
             "vulnerabilities_total": vuln_total,
             "severity_counts": severity_counts,
+            "connection_errors": connection_errors,
+            "successful_requests": successful_requests,
+            "target_reachable": target_reachable,
+            "scan_inconclusive": scan_inconclusive,
         },
     }

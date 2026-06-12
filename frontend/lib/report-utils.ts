@@ -16,6 +16,44 @@ export type RateLimitVerdict = {
   description: string;
 };
 
+export type ScanConnectivity = {
+  connectionErrors: number;
+  successfulRequests: number;
+  targetReachable: boolean;
+  scanInconclusive: boolean;
+};
+
+export function getScanConnectivity(
+  findings: ReportFinding[],
+  summary?: {
+    connection_errors?: number;
+    successful_requests?: number;
+    target_reachable?: boolean;
+    scan_inconclusive?: boolean;
+  },
+): ScanConnectivity {
+  const fromFindings = findings.filter((f) => f.connectivity_error).length;
+  const connectionErrors = summary?.connection_errors ?? fromFindings;
+  const successfulRequests =
+    summary?.successful_requests ??
+    findings.filter(
+      (f) => !f.connectivity_error && (f.status_code ?? 0) > 0,
+    ).length;
+  const total = findings.length;
+  const scanInconclusive =
+    summary?.scan_inconclusive ??
+    (total > 0 && connectionErrors === total);
+  const targetReachable =
+    summary?.target_reachable ?? successfulRequests > 0;
+
+  return {
+    connectionErrors,
+    successfulRequests,
+    targetReachable,
+    scanInconclusive,
+  };
+}
+
 export function parseMethod(endpoint: string | undefined) {
   if (!endpoint) {
     return "";

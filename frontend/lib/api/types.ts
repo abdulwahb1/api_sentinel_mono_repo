@@ -46,6 +46,7 @@ export type ReportFinding = {
   owasp_name?: string | null;
   suppressed?: boolean;
   suppression_reason?: string;
+  connectivity_error?: boolean;
 };
 
 export type InventoryItem = {
@@ -78,6 +79,10 @@ export type ScanReport = {
     vulnerabilities_total?: number;
     severity_counts?: SeverityCounts;
     risk_counts?: Record<string, number>;
+    connection_errors?: number;
+    successful_requests?: number;
+    target_reachable?: boolean;
+    scan_inconclusive?: boolean;
   };
   results?: {
     findings?: ReportFinding[];

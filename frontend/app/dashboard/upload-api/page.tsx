@@ -654,6 +654,7 @@ export default function UploadPage() {
         reportId: nextReportId,
         vulnerabilities: Number(vulnCount) || 0,
         target: targetBaseUrl || inlineReport?.summary?.target_base_url,
+        scanInconclusive: inlineReport?.summary?.scan_inconclusive,
       });
 
       if (inlineReport) {

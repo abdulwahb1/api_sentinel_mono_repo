@@ -80,13 +80,16 @@ export function notifyScanComplete({
   reportId,
   vulnerabilities,
   target,
+  scanInconclusive,
 }: {
   reportId: string;
   vulnerabilities: number;
   target?: string | null;
+  scanInconclusive?: boolean;
 }) {
-  const title =
-    vulnerabilities > 0
+  const title = scanInconclusive
+    ? "Scan inconclusive — target unreachable"
+    : vulnerabilities > 0
       ? `Scan found ${vulnerabilities} issue${vulnerabilities === 1 ? "" : "s"}`
       : "Scan complete — no issues";
   const message = target
