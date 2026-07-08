@@ -61,8 +61,9 @@ export function NotificationsCard() {
           Webhooks & notifications
         </CardTitle>
         <CardDescription>
-          Get notified on scan complete or CI gate failure via webhook, Slack, or
-          email (requires SMTP on the backend).
+          Get notified on scan complete or CI gate failure. Slack messages include
+          your name and a public report link (no login). Email requires SMTP on
+          the backend; set FRONTEND_URL in backend .env for correct share links.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

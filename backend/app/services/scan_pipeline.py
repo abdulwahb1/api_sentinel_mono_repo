@@ -169,7 +169,12 @@ def execute_scan(
             supabase.table(settings.report_index_table).insert(index_row).execute()
 
         if supabase is not None:
-            notify_scan_complete(supabase=supabase, user_id=user_id, report=report)
+            notify_scan_complete(
+                supabase=supabase,
+                user_id=user_id,
+                report=report,
+                reports_table=settings.reports_table,
+            )
 
     log.info(
         "── SCAN DONE ── report=%s cases=%d vulns=%d in %.2fs",
