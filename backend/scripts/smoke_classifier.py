@@ -4,7 +4,7 @@ Offline smoke test for the rule-based classifier.
 Exercises every attack_type branch with hand-crafted runner findings —
 no HTTP server or model required.
 
-Run from project root:
+Run from backend/:
 
     python3 scripts/smoke_classifier.py
 """
@@ -29,12 +29,47 @@ def _finding(**kwargs: object) -> dict:
 
 
 CASES: list[tuple[dict, bool, str]] = [
-    # attack, expected is_vulnerability, expected severity substring
+    # SQLi — error leak
     (_finding(status_code=500, response_body="You have an error in your SQL syntax"), True, "HIGH"),
     (_finding(status_code=500, response_body="Internal Server Error"), True, "MEDIUM"),
     (_finding(status_code=500, response_body=""), False, "LOW"),
     (_finding(status_code=400, response_body="invalid input"), False, "INFO"),
-    (_finding(status_code=200, response_body='{"ok":true}'), True, "MEDIUM"),
+    # SQLi — demoted: bare 200 without markers/baseline is NOT a vuln
+    (_finding(status_code=200, response_body='{"ok":true}'), False, "INFO"),
+    # SQLi — baseline delta strengthens signal
+    (
+        _finding(
+            status_code=200,
+            response_body='{"users":[{"id":1},{"id":2}]}',
+            baseline_status=200,
+            baseline_body='{"users":[]}',
+        ),
+        True,
+        "MEDIUM",
+    ),
+    # SQLi — same as baseline → benign
+    (
+        _finding(
+            status_code=200,
+            response_body='{"ok":true}',
+            baseline_status=200,
+            baseline_body='{"ok":true}',
+        ),
+        False,
+        "INFO",
+    ),
+    # SQLi — time-based / blind
+    (
+        _finding(
+            status_code=200,
+            response_body='{"ok":true}',
+            elapsed_ms=5200,
+            baseline_elapsed_ms=120,
+        ),
+        True,
+        "HIGH",
+    ),
+    # XSS
     (
         _finding(
             attack_type="XSS",
@@ -45,28 +80,97 @@ CASES: list[tuple[dict, bool, str]] = [
         True,
         "MEDIUM",
     ),
+    # Broken auth — private data without auth
     (
-        _finding(attack_type="BROKEN_AUTH", injection_point="header", payload="(no token sent)", status_code=200, response_body='{"user":"admin"}'),
+        _finding(
+            attack_type="BROKEN_AUTH",
+            injection_point="header",
+            payload="(no token sent)",
+            status_code=200,
+            response_body='{"user":"admin","email":"a@x.com"}',
+        ),
         True,
         "CRITICAL",
     ),
+    # Broken auth — generic public 200 is not bypass
     (
-        _finding(attack_type="BROKEN_AUTH", injection_point="header", payload="(no token sent)", status_code=401),
+        _finding(
+            attack_type="BROKEN_AUTH",
+            injection_point="header",
+            payload="(no token sent)",
+            status_code=200,
+            response_body='{"ok":true}',
+        ),
         False,
         "INFO",
     ),
     (
-        _finding(attack_type="BOLA", injection_point="path", payload="9999", status_code=200, response_body='{"email":"other@x.com"}'),
+        _finding(
+            attack_type="BROKEN_AUTH",
+            injection_point="header",
+            payload="(no token sent)",
+            status_code=401,
+        ),
+        False,
+        "INFO",
+    ),
+    # BOLA — PII disclosure
+    (
+        _finding(
+            attack_type="BOLA",
+            injection_point="path",
+            payload="9999",
+            status_code=200,
+            response_body='{"email":"other@x.com"}',
+        ),
+        True,
+        "CRITICAL",
+    ),
+    # BOLA — matches baseline → not vuln
+    (
+        _finding(
+            attack_type="BOLA",
+            injection_point="path",
+            payload="9999",
+            status_code=200,
+            response_body='{"id":1,"email":"me@x.com"}',
+            baseline_status=200,
+            baseline_body='{"id":1,"email":"me@x.com"}',
+        ),
+        False,
+        "INFO",
+    ),
+    # BOLA — generic empty-ish success
+    (
+        _finding(
+            attack_type="BOLA",
+            injection_point="path",
+            payload="9999",
+            status_code=200,
+            response_body="{}",
+        ),
+        False,
+        "INFO",
+    ),
+    (
+        _finding(
+            attack_type="MASS_ASSIGNMENT",
+            payload='{"role":"admin"}',
+            status_code=200,
+            response_body='{"role":"admin"}',
+        ),
         True,
         "CRITICAL",
     ),
     (
-        _finding(attack_type="MASS_ASSIGNMENT", payload='{"role":"admin"}', status_code=200, response_body='{"role":"admin"}'),
-        True,
-        "CRITICAL",
-    ),
-    (
-        _finding(attack_type="NOSQL_INJECTION", payload='{"$ne":null}', status_code=200, response_body='{"users":[]}'),
+        _finding(
+            attack_type="NOSQL_INJECTION",
+            payload='{"$ne":null}',
+            status_code=200,
+            response_body='{"users":[{"email":"a@x.com"},{"email":"b@x.com"}]}',
+            baseline_status=401,
+            baseline_body='{"error":"unauthorized"}',
+        ),
         True,
         "HIGH",
     ),
@@ -81,7 +185,12 @@ CASES: list[tuple[dict, bool, str]] = [
         "HIGH",
     ),
     (
-        _finding(attack_type="COMMAND_INJECTION", payload="; id", status_code=200, response_body="uid=0(root)"),
+        _finding(
+            attack_type="COMMAND_INJECTION",
+            payload="; id",
+            status_code=200,
+            response_body="uid=0(root)",
+        ),
         True,
         "HIGH",
     ),
@@ -155,11 +264,12 @@ def main() -> int:
         mark = "OK" if ok else "FAIL"
         if not ok:
             failed += 1
+        conf = label.get("confidence", "?")
         print(
             f"[{mark}] {finding['attack_type']:18} status={finding.get('status_code'):>3}  "
             f"vuln={label['is_vulnerability']!s:5} (exp {expect_vuln!s:5})  "
             f"sev={label['severity']:8} (exp {expect_sev})  "
-            f"reason={label['reason'][:60]}"
+            f"conf={conf}  reason={label['reason'][:60]}"
         )
 
     print(f"\nmeta: {out['meta'].get('severity_counts')}")

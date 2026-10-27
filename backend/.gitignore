@@ -6,3 +6,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.pyc
+
+# Live VAmPI collection dumps (seed labels are committed)
+eval/vampi_raw.csv

@@ -57,7 +57,7 @@ We handle the project explanation **one topic at a time** in chat. This file onl
 3. Scan target (who supplies base URL) when scan route is built.
 4. Docker run details when execution milestone starts (Abdul owns executor).
 5. API JSON shapes for upload / scan / report (freeze when frontend wires in).
-6. Evaluation story for thesis / viva (one primary metric or narrative).
+6. ~~Evaluation story for thesis / viva~~ — **locked**: primary = binary **F1** on `is_vulnerability` (VAmPI labeled seed); secondary = **severity accuracy** on GT positives. See [`backend/eval/README.md`](../eval/README.md); run `scripts/eval_classifier.py`.
 
 When you open a Cursor chat, say something like: “Topic 1 only” or “Parser scope only” — we ignore the rest until you say otherwise.
 
@@ -132,3 +132,4 @@ When you open a Cursor chat, say something like: “Topic 1 only” or “Parser
 | 2026-04-12 | Replaced long open-questions block with one-topic-at-a-time + backlog; added dataset column split (Haris vs Eqan) |
 | 2026-04-12 | Locked parser v1 (Swagger 2.0, fields, rules); upload JSON + generic error; FYP scope note; DB = Postgres/jsonb, skip Mongo; Docker executor = Abdul; noted `raw` vs policy mismatch |
 | 2026-04-12 | Removed `raw` from uploads: migration `003` + upload insert |
+| 2026-10-23 | Locked classifier eval metrics: binary F1 primary + severity accuracy secondary; seed in `eval/vampi_labels.csv` |

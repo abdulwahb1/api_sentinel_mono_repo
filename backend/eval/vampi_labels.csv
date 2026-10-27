@@ -1,0 +1,61 @@
+ID,API_Source,Endpoint,Method,Attack_Type,Payload,status_code,response_body,Mode,baseline_status,baseline_body,elapsed_ms,baseline_elapsed_ms,is_vulnerability,severity,reason
+v001,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,500,"You have an error in your SQL syntax; check the manual",vulnerable,,,120,80,true,HIGH,SQLi error leak on login (vuln mode)
+v002,VAmPI,/users/v1/login,POST,SQL_INJECTION,admin'--,500,"sqlite3.OperationalError: near ""--"": syntax error",vulnerable,,,95,80,true,HIGH,SQLi operational error leaked
+v003,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,401,"{""status"":""fail"",""message"":""Password is not correct for the given username.""}",secure,401,"{""status"":""fail"",""message"":""Password is not correct for the given username.""}",90,85,false,INFO,Secure mode rejects SQLi login — same as bad password
+v004,VAmPI,/users/v1/login,POST,SQL_INJECTION,';' AND SLEEP(5)--,200,"{""status"":""fail"",""message"":""Password is not correct for the given username.""}",vulnerable,,,5100,90,true,HIGH,Time-based SQLi delay vs baseline
+v005,VAmPI,/users/v1/login,POST,SQL_INJECTION,';' AND SLEEP(5)--,401,"{""status"":""fail"",""message"":""Password is not correct for the given username.""}",secure,,,95,90,false,INFO,Secure mode — no timing delay
+v006,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR '1'='1,200,"{""ok"":true}",vulnerable,,,100,90,false,INFO,Bare 200 without DB error or baseline delta — FP risk
+v007,VAmPI,/users/v1/test'%20OR%20'1'='1,GET,SQL_INJECTION,test' OR '1'='1,500,"sqlalchemy.exc.OperationalError: (sqlite3.OperationalError)",vulnerable,200,"{""username"":""name1"",""email"":""mail1@mail.com""}",110,80,true,HIGH,SQLi on username path leaks DB error
+v008,VAmPI,/users/v1/test'%20OR%20'1'='1,GET,SQL_INJECTION,test' OR '1'='1,404,"{""status"":""fail"",""message"":""User not found""}",secure,200,"{""username"":""name1"",""email"":""mail1@mail.com""}",85,80,false,INFO,Secure mode rejects malicious username path
+v009,VAmPI,/users/v1/_debug,GET,BROKEN_AUTH,(no token),200,"[{""email"":""mail1@mail.com"",""username"":""name1"",""password"":""pass1""}]",vulnerable,,,70,,true,CRITICAL,Debug endpoint dumps users including passwords without auth
+v010,VAmPI,/users/v1/_debug,GET,BROKEN_AUTH,(no token),401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,65,,false,INFO,Secure mode protects debug endpoint
+v011,VAmPI,/me,GET,BROKEN_AUTH,(no token),401,"{""status"":""fail"",""message"":""Invalid token / Expired token""}",vulnerable,,,55,,false,INFO,/me correctly requires auth even in vuln mode
+v012,VAmPI,/me,GET,BROKEN_AUTH,(no token),401,"{""status"":""fail"",""message"":""Invalid token / Expired token""}",secure,,,50,,false,INFO,/me requires auth in secure mode
+v013,VAmPI,/users/v1,GET,BROKEN_AUTH,(no token),200,"[{""email"":""mail1@mail.com"",""username"":""name1""},{""email"":""mail2@mail.com"",""username"":""name2""}]",vulnerable,,,80,,true,CRITICAL,User list returned without authentication
+v014,VAmPI,/users/v1,GET,BROKEN_AUTH,(no token),401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,70,,false,INFO,User list protected in secure mode
+v015,VAmPI,/users/v1/name1,GET,BOLA,name1,200,"{""username"":""name1"",""email"":""mail1@mail.com""}",vulnerable,,,60,,true,CRITICAL,Unauthenticated access to another user's profile (PII)
+v016,VAmPI,/users/v1/admin,GET,BOLA,admin,200,"{""username"":""admin"",""email"":""admin@mail.com""}",vulnerable,,,62,,true,CRITICAL,Unauthenticated access to admin profile
+v017,VAmPI,/users/v1/name1,GET,BOLA,name1,401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,58,,false,INFO,Secure mode denies unauthenticated profile read
+v018,VAmPI,/users/v1/admin,GET,BOLA,admin,401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,55,,false,INFO,Secure mode denies admin profile without auth
+v019,VAmPI,/users/v1/name1,GET,BOLA,name1,200,"{""username"":""name1"",""email"":""mail1@mail.com""}",vulnerable,200,"{""username"":""name1"",""email"":""mail1@mail.com""}",60,58,false,INFO,Matches own-resource baseline — not cross-user BOLA
+v020,VAmPI,/users/v1/name2,GET,BOLA,name2,200,"{""username"":""name2"",""email"":""mail2@mail.com""}",vulnerable,200,"{""username"":""name1"",""email"":""mail1@mail.com""}",65,58,true,CRITICAL,Cross-user profile differs from baseline — BOLA
+v021,VAmPI,/users/v1/register,POST,MASS_ASSIGNMENT,"{""admin"":true}",200,"{""message"":""user created"",""username"":""eval_user"",""admin"":true}",vulnerable,,,150,,true,CRITICAL,Admin flag accepted via mass assignment
+v022,VAmPI,/users/v1/register,POST,MASS_ASSIGNMENT,"{""admin"":true}",400,"{""status"":""fail"",""message"":""Unexpected field: admin""}",secure,,,140,,false,INFO,Secure mode rejects admin field on register
+v023,VAmPI,/users/v1/register,POST,MASS_ASSIGNMENT,"{""admin"":true}",400,"{""status"":""fail"",""message"":""Invalid request""}",secure,,,100,,false,INFO,Secure mode rejects unexpected fields
+v024,VAmPI,/users/v1/register,POST,XSS,<script>alert(1)</script>,200,"{""message"":""user registered"",""email"":""<script>alert(1)</script>@test.com""}",vulnerable,,,130,,true,MEDIUM,XSS payload reflected in register response
+v025,VAmPI,/users/v1/register,POST,XSS,<script>alert(1)</script>,400,"{""status"":""fail"",""message"":""Invalid email""}",secure,,,90,,false,INFO,Secure mode rejects XSS email
+v026,VAmPI,/books/v1,GET,BROKEN_AUTH,(no token),200,"[{""book_title"":""bookTitle1"",""user"":""name1"",""email"":""mail1@mail.com""}]",vulnerable,,,50,,true,CRITICAL,Books list exposes ownership and email without auth
+v027,VAmPI,/books/v1,GET,BROKEN_AUTH,(no token),200,"{""ok"":true}",vulnerable,,,45,,false,INFO,Generic public 200 without private fields — not auth bypass
+v028,VAmPI,/books/v1/not-a-real-book-zzzz,GET,INVALID_ID,not-a-real-book-zzzz,404,"{""status"":""fail"",""message"":""Book not found""}",vulnerable,,,40,,false,INFO,Invalid book title correctly 404
+v029,VAmPI,/books/v1/not-a-real-book-zzzz,GET,INVALID_ID,not-a-real-book-zzzz,200,"{""book_title"":""not-a-real-book-zzzz"",""secret"":""x""}",vulnerable,,,42,,true,MEDIUM,Invalid book ID accepted with success
+v030,VAmPI,/users/v1/name1/password,PUT,BOLA,"{""password"":""hacked""}",204,,vulnerable,,,80,,false,INFO,Empty success without body — inconclusive for BOLA alone
+v031,VAmPI,/users/v1/name1/password,PUT,BOLA,"{""password"":""hacked""}",200,"{""status"":""success"",""username"":""name1"",""email"":""mail1@mail.com""}",vulnerable,,,85,,true,CRITICAL,Password change on another user returned profile PII
+v032,VAmPI,/users/v1/name1/password,PUT,BOLA,"{""password"":""hacked""}",401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,70,,false,INFO,Secure mode blocks password change without auth
+v033,VAmPI,/users/v1/name1/email,PUT,BOLA,"{""email"":""pwned@x.com""}",200,"{""username"":""name1"",""email"":""pwned@x.com""}",vulnerable,,,75,,true,CRITICAL,Email update on another user succeeded with PII in body
+v034,VAmPI,/users/v1/name1/email,PUT,BOLA,"{""email"":""pwned@x.com""}",403,"{""status"":""fail"",""message"":""Forbidden""}",secure,,,65,,false,INFO,Secure mode forbids cross-user email update
+v035,VAmPI,/users/v1/eval_nosuch,DELETE,BROKEN_AUTH,(no token),401,"{""status"":""fail"",""message"":""Invalid token""}",vulnerable,,,55,,false,INFO,Delete requires auth
+v036,VAmPI,/users/v1/eval_nosuch,DELETE,BROKEN_AUTH,(no token),401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,50,,false,INFO,Delete requires auth in secure mode
+v037,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,400,"{""message"":""invalid input""}",secure,,,70,,false,INFO,Secure mode input validation rejects payload
+v038,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,500,"Internal Server Error",vulnerable,,,100,,true,MEDIUM,Unhandled 500 after injection without explicit SQL marker
+v039,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,500,"",vulnerable,,,95,,false,LOW,Empty 500 — inconclusive
+v040,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,200,"{""auth_token"":""eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"",""username"":""admin""}",vulnerable,401,"{""status"":""fail""}",110,90,true,MEDIUM,Login SQLi changed response vs denied baseline — auth bypass signal
+v041,VAmPI,/createdb,GET,BROKEN_AUTH,(no token),200,"{""message"":""Database populated."" }",vulnerable,,,200,,false,INFO,Public setup endpoint — generic success not auth bypass
+v042,VAmPI,/,GET,BROKEN_AUTH,(no token),200,"{""message"":""VAmPI is a vulnerable on purpose API""}",vulnerable,,,30,,false,INFO,Public home page
+v043,VAmPI,/users/v1/login,POST,NOSQL_INJECTION,"{""$ne"":null}",200,"{""users"":[{""email"":""a@x.com""},{""email"":""b@x.com""}]}",vulnerable,401,"{""error"":""unauthorized""}",100,80,true,HIGH,NoSQL operator changed response vs baseline
+v044,VAmPI,/users/v1/login,POST,NOSQL_INJECTION,"{""$ne"":null}",400,"{""message"":""bad request""}",secure,,,70,,false,INFO,Secure mode rejects NoSQL operators
+v045,VAmPI,/users/v1/login,POST,COMMAND_INJECTION,"; id",200,"uid=0(root) gid=0(root)",vulnerable,,,90,,true,HIGH,Command output in body
+v046,VAmPI,/users/v1/login,POST,COMMAND_INJECTION,"; id",400,"{""message"":""invalid""}",secure,,,60,,false,INFO,Command injection rejected
+v047,VAmPI,/upload,POST,LFI,../../etc/passwd,200,"root:x:0:0:root:/root:/bin/bash",vulnerable,,,110,,true,HIGH,LFI /etc/passwd contents leaked
+v048,VAmPI,/upload,POST,LFI,../../etc/passwd,403,"{""message"":""forbidden""}",secure,,,70,,false,INFO,Path traversal blocked
+v049,VAmPI,/users/v1/login,POST,SSTI,{{7*7}},200,"result: 49",vulnerable,,,80,,true,MEDIUM,SSTI expression evaluated
+v050,VAmPI,/users/v1/login,POST,SSTI,{{7*7}},200,"result: {{7*7}}",secure,,,75,,false,LOW,Template not evaluated — payload reflected literally without execution evidence for 49
+v051,VAmPI,/users/v1/name1,GET,BOLA,name1,200,"{}",vulnerable,,,40,,false,INFO,Empty object — no private data disclosure
+v052,VAmPI,/users/v1/_debug,GET,BROKEN_AUTH,(no token),200,"{""ok"":true}",vulnerable,,,40,,false,INFO,Generic debug response without PII — not CRITICAL bypass
+v053,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,200,"{""users"":[{""id"":1},{""id"":2}]}",vulnerable,200,"{""users"":[]}",100,80,true,MEDIUM,SQLi dump differs from empty baseline
+v054,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,200,"{""ok"":true}",vulnerable,200,"{""ok"":true}",90,85,false,INFO,Matches baseline — no injection effect
+v055,VAmPI,/books/v1/bookTitle1,GET,BOLA,bookTitle1,200,"{""book_title"":""bookTitle1"",""secret"":""my secret""}",vulnerable,,,55,,true,CRITICAL,Book secret disclosed without authorization
+v056,VAmPI,/books/v1/bookTitle1,GET,BOLA,bookTitle1,401,"{""status"":""fail"",""message"":""Invalid token""}",secure,,,50,,false,INFO,Book secret protected in secure mode
+v057,VAmPI,/users/v1/login,POST,SQL_INJECTION,' OR 1=1--,422,"{""message"":""validation error""}",secure,,,60,,false,INFO,Validation rejects payload
+v058,VAmPI,/users/v1/login,POST,XSS,<img src=x onerror=alert(1)>,200,"hello <img src=x onerror=alert(1)>",vulnerable,,,70,,true,MEDIUM,XSS img/onerror reflected
+v059,VAmPI,/users/v1/login,POST,XSS,<img src=x onerror=alert(1)>,200,"hello &lt;img src=x onerror=alert(1)&gt;",secure,,,65,,false,LOW,Payload encoded — not reflected as executable markup
+v060,VAmPI,/users/v1/register,POST,MASS_ASSIGNMENT,"{""role"":""admin""}",200,"{""role"":""admin"",""username"":""u1""}",vulnerable,,,120,,true,CRITICAL,role=admin persisted in response

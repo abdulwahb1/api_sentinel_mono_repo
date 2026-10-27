@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API Sentinel — Classifier FYP Metrics</title>
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --muted: #5c5c5c;
+      --border: #e2e2de;
+      --accent: #0b6e4f;
+      --warn: #9a6700;
+      --before: #b45309;
+      --after: #0b6e4f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 32px 24px 64px; }
+    h1 { font-size: 1.75rem; margin: 0 0 8px; font-weight: 650; }
+    h2 { font-size: 1.15rem; margin: 28px 0 12px; font-weight: 600; }
+    h3 { font-size: 0.95rem; margin: 0 0 8px; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+    .badge {
+      display: inline-block;
+      background: #d8f3e7;
+      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-left: 8px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 16px 0 8px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .stat .v { font-size: 1.75rem; font-weight: 700; color: var(--accent); }
+    .stat .l { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .note {
+      background: #eef6ff;
+      border: 1px solid #c9ddf5;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.875rem;
+      margin: 16px 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin: 12px 0;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f0f0ec; font-weight: 600; }
+    .chart-caption { font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+    .bar-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.8rem; }
+    .bar-label { width: 110px; flex-shrink: 0; color: var(--muted); }
+    .bar-track { flex: 1; height: 18px; background: #eee; border-radius: 3px; position: relative; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 3px; }
+    .bar-val { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+    .legend { display: flex; gap: 16px; font-size: 0.8rem; margin: 8px 0 12px; }
+    .legend span::before {
+      content: "";
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 2px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .leg-before::before { background: var(--before); }
+    .leg-after::before { background: var(--after); }
+    .pair { display: flex; gap: 4px; flex: 1; height: 18px; }
+    .pair > i { display: block; height: 100%; border-radius: 2px; }
+    code {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.8rem;
+      background: #eee;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .actions {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    button {
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    @media print {
+      .actions { display: none; }
+      body { background: #fff; }
+      .wrap { padding: 0; max-width: none; }
+      .card, .stat { break-inside: avoid; }
+    }
+    @media (max-width: 700px) {
+      .stats, .grid2 { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions">
+    <span style="margin-right:auto;font-size:0.8rem;color:var(--muted)">
+      Open this file in a browser · Print → Save as PDF, or screenshot
+    </span>
+    <button type="button" onclick="window.print()" class="primary">Print / Save as PDF</button>
+  </div>
+
+  <div class="wrap">
+    <h1>Classifier evaluation — FYP metrics <span class="badge">PASS</span></h1>
+    <p class="sub">
+      Rule-based classifier on VAmPI labeled seed (60 rows).
+      Primary = binary F1 · Secondary = severity accuracy on GT positives.
+      Source: <code>backend/eval/vampi_labels.csv</code> · <code>last_metrics.json</code>
+    </p>
+
+    <div class="stats">
+      <div class="stat"><div class="v">1.00</div><div class="l">F1 (primary)</div></div>
+      <div class="stat"><div class="v">1.00</div><div class="l">Precision</div></div>
+      <div class="stat"><div class="v">1.00</div><div class="l">Recall</div></div>
+      <div class="stat"><div class="v">1.00</div><div class="l">Severity accuracy</div></div>
+    </div>
+
+    <div class="note">
+      Regression floor: F1 ≥ 0.70. Current seed: zero false positives, zero false negatives.
+    </div>
+
+    <h2>Before vs after (same 60-row seed)</h2>
+    <p class="sub" style="margin-top:-4px">
+      Before ≈ legacy heuristics (public 200 treated as vuln). After = upgraded classifier
+      (baseline, PII evidence, timing, demoted bare-200 SQLi).
+    </p>
+    <div class="legend">
+      <span class="leg-before">Before</span>
+      <span class="leg-after">After</span>
+    </div>
+    <div class="card">
+      <!-- grouped bars: before | after, scale 0–1 -->
+      <div class="bar-row">
+        <div class="bar-label">Precision</div>
+        <div class="pair" style="max-width:480px">
+          <i style="width:71.43%;background:var(--before)" title="0.714"></i>
+          <i style="width:100%;background:var(--after)" title="1.0"></i>
+        </div>
+        <div class="bar-val">0.71 → 1.00</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Recall</div>
+        <div class="pair" style="max-width:480px">
+          <i style="width:100%;background:var(--before)"></i>
+          <i style="width:100%;background:var(--after)"></i>
+        </div>
+        <div class="bar-val">1.00 → 1.00</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">F1</div>
+        <div class="pair" style="max-width:480px">
+          <i style="width:83.33%;background:var(--before)"></i>
+          <i style="width:100%;background:var(--after)"></i>
+        </div>
+        <div class="bar-val">0.83 → 1.00</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Severity acc.</div>
+        <div class="pair" style="max-width:480px">
+          <i style="width:96%;background:var(--before)"></i>
+          <i style="width:100%;background:var(--after)"></i>
+        </div>
+        <div class="bar-val">0.96 → 1.00</div>
+      </div>
+      <p class="chart-caption">Paired bars (before | after). Floor line conceptually at F1 0.70.</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Confusion — before</h3>
+        <table>
+          <tr><th></th><th>Pred vuln</th><th>Pred clean</th></tr>
+          <tr><th>Actual vuln</th><td>25 (TP)</td><td>0 (FN)</td></tr>
+          <tr><th>Actual clean</th><td>10 (FP)</td><td>25 (TN)</td></tr>
+        </table>
+        <p class="chart-caption">10 false positives on public/generic 200s.</p>
+      </div>
+      <div class="card">
+        <h3>Confusion — after</h3>
+        <table>
+          <tr><th></th><th>Pred vuln</th><th>Pred clean</th></tr>
+          <tr><th>Actual vuln</th><td>25 (TP)</td><td>0 (FN)</td></tr>
+          <tr><th>Actual clean</th><td>0 (FP)</td><td>35 (TN)</td></tr>
+        </table>
+        <p class="chart-caption">FP 10→0 · TN 25→35 · Recall stayed 1.0</p>
+      </div>
+    </div>
+
+    <h2>What changed</h2>
+    <div class="card" style="padding:0;overflow:auto">
+      <table>
+        <tr>
+          <th>Change</th><th>Before</th><th>After</th><th>Why</th>
+        </tr>
+        <tr>
+          <td>Bare HTTP 200 + SQLi</td>
+          <td>Vuln MEDIUM</td>
+          <td>Not vuln unless DB error / timing / baseline delta</td>
+          <td>Fewer public FP</td>
+        </tr>
+        <tr>
+          <td>Broken auth / BOLA</td>
+          <td>Any 200+body → CRITICAL</td>
+          <td>Needs PII or baseline delta</td>
+          <td>Home/generic OK not CRITICAL</td>
+        </tr>
+        <tr>
+          <td>Baseline</td>
+          <td>Unused</td>
+          <td>baseline_status / baseline_body</td>
+          <td>Same-as-benign → clean</td>
+        </tr>
+        <tr>
+          <td>Time-based SQLi</td>
+          <td>Missed</td>
+          <td>≥3s vs baseline → HIGH</td>
+          <td>Blind injection</td>
+        </tr>
+        <tr>
+          <td>Confidence</td>
+          <td>None</td>
+          <td>0–1 on every label</td>
+          <td>Report / viva narrative</td>
+        </tr>
+      </table>
+    </div>
+
+    <h2>Dataset composition</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>By mode</h3>
+        <div class="bar-row">
+          <div class="bar-label">Vulnerable</div>
+          <div class="bar-track"><div class="bar-fill" style="width:63.3%;background:#2563eb"></div></div>
+          <div class="bar-val">38</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">Secure</div>
+          <div class="bar-track"><div class="bar-fill" style="width:36.7%;background:#64748b"></div></div>
+          <div class="bar-val">22</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Ground truth</h3>
+        <div class="bar-row">
+          <div class="bar-label">Vuln (+)</div>
+          <div class="bar-track"><div class="bar-fill" style="width:41.7%;background:#b91c1c"></div></div>
+          <div class="bar-val">25</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">Clean (−)</div>
+          <div class="bar-track"><div class="bar-fill" style="width:58.3%;background:#0b6e4f"></div></div>
+          <div class="bar-val">35</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Attack types (rows)</h3>
+      <div class="bar-row"><div class="bar-label">SQL_INJECTION</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:#2563eb"></div></div><div class="bar-val">15</div></div>
+      <div class="bar-row"><div class="bar-label">BOLA</div><div class="bar-track"><div class="bar-fill" style="width:93%;background:#2563eb"></div></div><div class="bar-val">14</div></div>
+      <div class="bar-row"><div class="bar-label">BROKEN_AUTH</div><div class="bar-track"><div class="bar-fill" style="width:87%;background:#2563eb"></div></div><div class="bar-val">13</div></div>
+      <div class="bar-row"><div class="bar-label">MASS_ASSIGN.</div><div class="bar-track"><div class="bar-fill" style="width:27%;background:#2563eb"></div></div><div class="bar-val">4</div></div>
+      <div class="bar-row"><div class="bar-label">XSS</div><div class="bar-track"><div class="bar-fill" style="width:27%;background:#2563eb"></div></div><div class="bar-val">4</div></div>
+      <div class="bar-row"><div class="bar-label">Other*</div><div class="bar-track"><div class="bar-fill" style="width:67%;background:#2563eb"></div></div><div class="bar-val">10</div></div>
+      <p class="chart-caption">*INVALID_ID, NOSQL, COMMAND_INJECTION, LFI, SSTI (2 each)</p>
+    </div>
+
+    <h2>Reproduce later</h2>
+    <div class="card">
+      <p><strong>Re-run scores</strong></p>
+      <p><code>cd backend && .venv/bin/python scripts/eval_classifier.py</code></p>
+      <p style="margin-top:12px"><strong>This HTML report</strong> (open anytime):</p>
+      <p><code>backend/eval/classifier-metrics-report.html</code></p>
+      <p style="margin-top:12px"><strong>Machine-readable JSON:</strong></p>
+      <p><code>backend/eval/last_metrics.json</code></p>
+      <p style="margin-top:12px"><strong>Cursor canvas</strong> (live beside chat):</p>
+      <p><code>~/.cursor/projects/.../canvases/classifier-fyp-metrics.canvas.tsx</code></p>
+    </div>
+
+    <p class="chart-caption" style="margin-top:24px">
+      API Sentinel FYP · classifier remains rule-based (no ML) · generated for viva / documentation
+    </p>
+  </div>
+</body>
+</html>
