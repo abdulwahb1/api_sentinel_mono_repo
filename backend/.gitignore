@@ -7,5 +7,5 @@ __pycache__/
 *$py.class
 *.pyc
 
-# Live VAmPI collection dumps (seed labels are committed)
+# Live VAmPI collection dumps
 eval/vampi_raw.csv

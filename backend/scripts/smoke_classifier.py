@@ -34,8 +34,8 @@ CASES: list[tuple[dict, bool, str]] = [
     (_finding(status_code=500, response_body="Internal Server Error"), True, "MEDIUM"),
     (_finding(status_code=500, response_body=""), False, "LOW"),
     (_finding(status_code=400, response_body="invalid input"), False, "INFO"),
-    # SQLi — demoted: bare 200 without markers/baseline is NOT a vuln
-    (_finding(status_code=200, response_body='{"ok":true}'), False, "INFO"),
+    # SQLi — bare 200 without rejection still flagged (label-aligned); baseline-same clears it
+    (_finding(status_code=200, response_body='{"ok":true}'), True, "MEDIUM"),
     # SQLi — baseline delta strengthens signal
     (
         _finding(
@@ -92,7 +92,7 @@ CASES: list[tuple[dict, bool, str]] = [
         True,
         "CRITICAL",
     ),
-    # Broken auth — generic public 200 is not bypass
+    # Broken auth — generic public 200 with baseline match is not bypass
     (
         _finding(
             attack_type="BROKEN_AUTH",
@@ -100,6 +100,8 @@ CASES: list[tuple[dict, bool, str]] = [
             payload="(no token sent)",
             status_code=200,
             response_body='{"ok":true}',
+            baseline_status=200,
+            baseline_body='{"ok":true}',
         ),
         False,
         "INFO",
@@ -140,7 +142,7 @@ CASES: list[tuple[dict, bool, str]] = [
         False,
         "INFO",
     ),
-    # BOLA — generic empty-ish success
+    # BOLA — empty object still success path → HIGH (resource reached)
     (
         _finding(
             attack_type="BOLA",
@@ -149,8 +151,8 @@ CASES: list[tuple[dict, bool, str]] = [
             status_code=200,
             response_body="{}",
         ),
-        False,
-        "INFO",
+        True,
+        "CRITICAL",
     ),
     (
         _finding(

@@ -5,15 +5,16 @@ Primary metric: binary Precision / Recall / F1 on is_vulnerability.
 Secondary metric: severity exact-match accuracy on true positives
   (rows where ground-truth is_vulnerability is true).
 
-Reads the labeled seed CSV (default: eval/vampi_labels.csv), runs the
-classifier on each row, prints a summary, and optionally writes JSON.
+Reads the classifier smoke-seed CSV (default: eval/classifier_smoke_seed.csv).
+This is NOT the FYP training dataset — see eval/dataset_summary.json and
+eval/README.md for the real multi-app CodeT5+ data (832 clean / 4494 train).
 
 Exit code 1 if F1 falls below --floor (default 0.70).
 
 Usage (from backend/):
 
     .venv/bin/python scripts/eval_classifier.py
-    .venv/bin/python scripts/eval_classifier.py --csv eval/vampi_labels.csv --out eval/last_metrics.json
+    .venv/bin/python scripts/eval_classifier.py --csv eval/classifier_smoke_seed.csv
 """
 from __future__ import annotations
 
@@ -159,7 +160,7 @@ def main() -> int:
     parser.add_argument(
         "--csv",
         default="",
-        help="Labeled CSV path (default: eval/vampi_labels.csv)",
+        help="Classifier smoke-seed CSV (default: eval/classifier_smoke_seed.csv)",
     )
     parser.add_argument(
         "--out",
@@ -184,7 +185,9 @@ def main() -> int:
 
     from app.services.classifier import classify_results
 
-    csv_path = Path(args.csv) if args.csv else backend / "eval" / "vampi_labels.csv"
+    csv_path = (
+        Path(args.csv) if args.csv else backend / "eval" / "classifier_smoke_seed.csv"
+    )
     rows = load_labeled_rows(csv_path)
 
     findings = [row_to_finding(r) for r in rows]
@@ -220,7 +223,7 @@ def main() -> int:
     metrics["f1_floor"] = args.floor
     metrics["pass"] = metrics["f1"] >= args.floor
 
-    print("=== Classifier evaluation (VAmPI labeled seed) ===")
+    print("=== Classifier smoke-seed evaluation (NOT the FYP training set) ===")
     print(f"CSV: {csv_path}")
     print(f"N:   {metrics['n']}")
     print()

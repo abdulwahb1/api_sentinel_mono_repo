@@ -1,0 +1,186 @@
+{
+  "before": [
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /api/Challenges\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nmethod: POST\npath: /api/Challenges\nrisk: LOW\nmethod: PUT\npath: /api/Challenges\nrisk: LOW\nmethod: DELETE\npath: /api/Challenges\nrisk: LOW\nmethod: PATCH\npath: /api/Challenges\nrisk: LOW\nmethod: PUT\npath: /api/Challenges\nrisk: LOW\nmethod: DELETE\npath: /api/Challenges\nrisk: LOW\nmethod: PATCH\npath: /api/Challenges\nrisk: LOW\nmethod: PUT\npath: /api/Challenges\nrisk: LOW\nmethod: DELETE\npath: /",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /books/v1\nrisk: MEDIUM",
+      "reference": "attack: BROKEN_AUTH | location: body | payload: {\"book_title\": \"test_book\", \"secret\": \"test\"}",
+      "prediction": "\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /metrics\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nmethod: POST\npath: /metrics\nrisk: LOW\nmethod: PUT\npath: /metrics\nrisk: LOW\nmethod: DELETE\npath: /metrics\nrisk: LOW\nmethod: HEAD\npath: /metrics\nrisk: LOW\nmethod: OPTIONS\npath: /metrics\nrisk: LOW\nmethod: PATCH\npath: /metrics\nrisk: LOW\nmethod: PUT\npath: /metrics\nrisk: LOW\nmethod: DELETE\npath: /metrics\nrisk: LOW\nmethod: HEAD\npath: /metrics\nrisk: LOW\nmethod: OPTIONS\npath: /metrics\nrisk: LOW\nmethod: PATCH\npath: /metrics\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /api/Hints\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nmethod: POST\npath: /api/Hints\nrisk: LOW\nmethod: PUT\npath: /api/Hints\nrisk: LOW\nmethod: DELETE\npath: /api/Hints\nrisk: LOW\nmethod: PATCH\npath: /api/Hints\nrisk: LOW\nmethod: HEAD\npath: /api/Hints\nrisk: LOW\nmethod: OPTIONS\npath: /api/Hints\nrisk: LOW\nmethod: PUT\npath: /api/Hints\nrisk: LOW\nmethod: DELETE\npath: /api/Hints\nrisk: LOW\nmethod: HEAD\npath: /api/Hints\nrisk: LOW\nmethod: OPTIONS\npath:",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /rest/basket/:id\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nmethod: POST\npath: /rest/basket/:id\nrisk: HIGH\nmethod: PUT\npath: /rest/basket/:id\nrisk: LOW\nmethod: DELETE\npath: /rest/basket/:id\nrisk: HIGH\nmethod: PATCH\npath: /rest/basket/:id\nrisk: LOW\nmethod: HEAD\npath: /rest/basket/:id\nrisk: HIGH\nmethod: OPTIONS\npath: /rest/basket/:id\nrisk: LOW\nmethod: HEAD\npath: /rest/basket/:id\nrisk: HIGH\nmethod: PUT\npath: /rest/basket/:id\nrisk: LOW\nmethod: DELETE\npath: /rest/basket/:",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /identity/api/v2/user/change-phone-number\nrisk: MEDIUM",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: {\"new_number\": \"9999999999\"}",
+      "prediction": "\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /workshop/api/shop/products\nrisk: MEDIUM",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: {\"name\": \"test\", \"price\": 10, \"image_url\": \"test.jpg\"}",
+      "prediction": "\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\nrisk: MEDIUM\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /identity/management/admin/lockUser\nrisk: HIGH",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: {\"email\": \"victim@test.com\"}",
+      "prediction": "\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /rest/user/whoami\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\nrisk: LOW\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /api/SecurityQuestions\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nmethod: POST\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: PUT\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: DELETE\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: PATCH\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: HEAD\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: OPTIONS\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: PATCH\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: PUT\npath: /api/SecurityQuestions\nrisk: LOW\nmethod: DELETE\npath: /",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: DELETE\npath: /api/SecurityQuestions/:id\nrisk: HIGH",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "\nmethod: GET\npath: /api/SecurityQuestions/:id\nrisk: HIGH\nmethod: PUT\npath: /api/SecurityQuestions/:id\nrisk: HIGH\nmethod: POST\npath: /api/SecurityQuestions/:id\nrisk: HIGH\nmethod: PATCH\npath: /api/SecurityQuestions/:id\nrisk: HIGH\nmethod: PUT\npath: /api/SecurityQuestions/:id\nrisk: HIGH\nmethod: DELETE\npath: /api/SecurityQuestions/:id\nrisk: HIGH\nmethod: GET\npath: /api/SecurityQuestions\nrisk: HIGH\nmethod: POST\npath: /api/SecurityQuestions\nrisk: HIGH\nmethod: PATCH",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /identity/api/auth/v4.0/user/login-with-token\nrisk: HIGH",
+      "reference": "attack: BROKEN_AUTH | location: body | payload: {\"token\": \"invalid_token\"}",
+      "prediction": "\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\nrisk: HIGH\n",
+      "parse_ok": false,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    }
+  ],
+  "after": [
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /api/Challenges\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "attack: SQL_INJECTION | location: query | payload: OR 1=1--",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /books/v1\nrisk: MEDIUM",
+      "reference": "attack: BROKEN_AUTH | location: body | payload: {\"book_title\": \"test_book\", \"secret\": \"test\"}",
+      "prediction": "attack: SQL_INJECTION | location: body | payload: {\"book_title\": \"' OR 1=1--\", \"secret\": \"mysecret\"}",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": true,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /metrics\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "attack: SQL_INJECTION | location: query | payload: OR 1=1--",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /api/Hints\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "attack: SQL_INJECTION | location: query | payload: OR 1=1--",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: GET\npath: /rest/basket/:id\nrisk: LOW",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: (no token sent)",
+      "prediction": "attack: SQL_INJECTION | location: query | payload: OR 1=1--",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /identity/api/v2/user/change-phone-number\nrisk: MEDIUM",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: {\"new_number\": \"9999999999\"}",
+      "prediction": "attack: BOLA | location: body | payload: {\"new_number\": \"9999999999\"}",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /workshop/api/shop/products\nrisk: MEDIUM",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: {\"name\": \"test\", \"price\": 10, \"image_url\": \"test.jpg\"}",
+      "prediction": "attack: MASS_ASSIGNMENT | location: body | payload: {\"role\":\"admin\"}",
+      "parse_ok": true,
+      "attack_ok": false,
+      "injection_ok": false,
+      "exact_match": false
+    },
+    {
+      "input": "Generate one API security test case for the following endpoint.\nmethod: POST\npath: /identity/management/admin/lockUser\nrisk: HIGH",
+      "reference": "attack: BROKEN_AUTH | location: header | payload: {\"email\": \"victim@test.com\"}",
+      "prediction": "attack: BROKEN_AUTH | location: body | payload: {\"username\": \"admin\", \"password\": \"wrongpass\"}",
+      "parse_ok": true,
+      "attack_ok": true,
+      "injection_ok": false,
+      "exact_match": false
+    }
+  ]
+}

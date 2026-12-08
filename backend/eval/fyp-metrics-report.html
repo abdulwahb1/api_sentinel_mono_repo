@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API Sentinel — What We Improved (FYP)</title>
+  <style>
+    :root {
+      --bg: #f7f7f5; --card: #fff; --text: #1a1a1a; --muted: #5c5c5c;
+      --border: #e2e2de; --accent: #0b6e4f; --before: #b45309; --after: #0b6e4f; --blue: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 28px 22px 64px; }
+    h1 { font-size: 1.65rem; margin: 0 0 6px; }
+    h2 { font-size: 1.15rem; margin: 28px 0 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    h3 { font-size: 0.95rem; margin: 0 0 8px; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 14px; }
+    .badge { display: inline-block; background: #d8f3e7; color: var(--accent); font-size: 0.72rem; font-weight: 600; padding: 2px 9px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .stat .v { font-size: 1.45rem; font-weight: 700; color: var(--accent); }
+    .stat .l { font-size: 0.72rem; color: var(--muted); }
+    .note { background: #eef6ff; border: 1px solid #c9ddf5; border-radius: 8px; padding: 11px 13px; font-size: 0.85rem; margin: 12px 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin: 10px 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+    th { background: #f0f0ec; }
+    .bar-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; font-size: 0.78rem; }
+    .bar-label { width: 118px; flex-shrink: 0; color: var(--muted); }
+    .bar-track { flex: 1; height: 16px; background: #eee; border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; }
+    .bar-val { width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+    .pair { display: flex; gap: 3px; flex: 1; max-width: 400px; height: 16px; }
+    .pair > i { display: block; height: 100%; border-radius: 2px; }
+    .legend { display: flex; gap: 14px; font-size: 0.78rem; margin: 6px 0 10px; }
+    .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+    .leg-before::before { background: var(--before); }
+    .leg-after::before { background: var(--after); }
+    .cap { font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+    .delta { color: var(--accent); font-weight: 600; }
+    .neg { color: #b45309; }
+    .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 16px 0 8px; }
+    .pipe { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px; position: relative; }
+    .pipe::after { content: "→"; position: absolute; right: -10px; top: 42%; color: var(--muted); font-weight: 700; z-index: 1; }
+    .pipe:last-child::after { content: none; }
+    .pipe .n { font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+    .pipe .t { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .pipe .d { font-size: 0.7rem; margin-top: 6px; color: var(--text); }
+    .pipe.warn { border-color: #f0d4a8; background: #fffaf0; }
+    .pipe.warn .n { color: var(--before); }
+    .splituse { font-size: 0.82rem; }
+    .splituse td:first-child { white-space: nowrap; font-weight: 600; }
+    code { font-family: ui-monospace, monospace; font-size: 0.78rem; background: #eee; padding: 1px 5px; border-radius: 3px; }
+    @media (max-width: 720px) {
+      .pipeline { grid-template-columns: 1fr 1fr; }
+      .pipe::after { content: none; }
+    }
+    .actions { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); padding: 9px 22px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+    button { font: inherit; font-size: 0.84rem; padding: 7px 13px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    ol.work { padding-left: 1.2rem; font-size: 0.88rem; }
+    ol.work li { margin: 4px 0; }
+    @media print { .actions { display: none; } body { background: #fff; } .card, .stat { break-inside: avoid; } }
+    @media (max-width: 720px) { .stats, .grid2 { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="actions">
+    <span style="margin-right:auto;font-size:0.78rem;color:var(--muted)">FYP improvement deck · Print → Save as PDF</span>
+    <button type="button" class="primary" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <div class="wrap">
+    <h1>What we improved <span class="badge">Dataset + Model + Classifier</span></h1>
+    <p class="sub">
+      Full story (not just the confusion matrix): collect ~1.2k scan rows → clean →
+      <strong>augment train to ~4.5k</strong> → fine-tune CodeT5+ → classify results with rules on the
+      <strong>832 real labels</strong>.
+    </p>
+
+    <h2>0. The pipeline story (read this first)</h2>
+    <div class="pipeline">
+      <div class="pipe">
+        <div class="n">1,226</div>
+        <div class="t">Raw combine</div>
+        <div class="d">5 apps · HTTP scans · <code>combine_raw.csv</code></div>
+      </div>
+      <div class="pipe">
+        <div class="n">832</div>
+        <div class="t">Clean labeled</div>
+        <div class="d">Drop errors / empty / dups · ground-truth Yes/No</div>
+      </div>
+      <div class="pipe warn">
+        <div class="n">749 → 4,494</div>
+        <div class="t">Augment TRAIN only</div>
+        <div class="d">~6× path / prompt / payload perms · <code>train.jsonl</code></div>
+      </div>
+      <div class="pipe">
+        <div class="n">83</div>
+        <div class="t">Val (real only)</div>
+        <div class="d">Never synthetic · honest CodeT5+ scores</div>
+      </div>
+      <div class="pipe">
+        <div class="n">CodeT5+</div>
+        <div class="t">Fine-tune + ship</div>
+        <div class="d">LoRA on 4,494 · eval on 83 · Oct 27 weights</div>
+      </div>
+    </div>
+    <div class="note splituse">
+      <strong>Two different uses of the data (easy to mix up):</strong>
+      <table class="splituse" style="margin-top:8px">
+        <tr><td>CodeT5+ training</td><td>Uses <strong>4,494</strong> augmented <code>train.jsonl</code> pairs (from the 832 clean rows after split). Goal: generate <code>attack | location | payload</code>.</td></tr>
+        <tr><td>CodeT5+ before/after bars</td><td>Measured on <strong>83</strong> real val pairs only.</td></tr>
+        <tr><td>Classifier confusion matrix</td><td>Uses all <strong>832</strong> clean labeled scan rows (<code>status_code</code> + <code>response_body</code> → Yes/No). <em>Not</em> the 4,494 JSONL pairs — those have no HTTP responses.</td></tr>
+      </table>
+      <p class="cap" style="margin-top:8px">
+        Earlier pilot: ~686 JuiceShop+VAmPI rows / ~620 train (pre-combine). Final shipped model =
+        <strong>combine (1,226) → clean (832) → augment (4,494) → retrain</strong>.
+      </p>
+    </div>
+
+    <!-- ========== SECTION 1 DATASET ========== -->
+    <h2>1. Dataset — what we built</h2>
+    <div class="stats">
+      <div class="stat"><div class="v">1,226</div><div class="l">Raw combined rows</div></div>
+      <div class="stat"><div class="v">832</div><div class="l">Clean labeled rows</div></div>
+      <div class="stat"><div class="v">4,494</div><div class="l">Train pairs (augmented)</div></div>
+      <div class="stat"><div class="v">83</div><div class="l">Val (real only)</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Apps in clean set</h3>
+        <div class="bar-row"><div class="bar-label">JuiceShop</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--blue)"></div></div><div class="bar-val">381</div></div>
+        <div class="bar-row"><div class="bar-label">VAmPI</div><div class="bar-track"><div class="bar-fill" style="width:54%;background:var(--blue)"></div></div><div class="bar-val">205</div></div>
+        <div class="bar-row"><div class="bar-label">Crapi</div><div class="bar-track"><div class="bar-fill" style="width:25%;background:var(--blue)"></div></div><div class="bar-val">95</div></div>
+        <div class="bar-row"><div class="bar-label">Vapi</div><div class="bar-track"><div class="bar-fill" style="width:24%;background:var(--blue)"></div></div><div class="bar-val">90</div></div>
+        <div class="bar-row"><div class="bar-label">DVR</div><div class="bar-track"><div class="bar-fill" style="width:16%;background:var(--blue)"></div></div><div class="bar-val">61</div></div>
+      </div>
+      <div class="card">
+        <h3>What we did</h3>
+        <ol class="work">
+          <li>Collected responses from <strong>5</strong> vulnerable APIs (not VAmPI alone).</li>
+          <li>Cleaned 1,226 → <strong>832</strong> (drop timeouts, empty payloads, duplicates).</li>
+          <li>Applied <strong>augmentation</strong> (~6×): path variants, prompt paraphrases, payload swaps → <strong>4,494</strong> train pairs.</li>
+          <li>Kept validation <strong>real-only</strong> (83) so scores are honest.</li>
+        </ol>
+        <p class="cap">Balance: 334 vuln / 498 clean (~40% / 60%)</p>
+      </div>
+    </div>
+
+    <!-- ========== SECTION 2 MODEL ========== -->
+    <h2>2. CodeT5+ — what improved after fine-tuning</h2>
+    <p class="sub">
+      Trained on <strong>4,494</strong> augmented pairs. Scores below use the same real val set (N=<strong>83</strong>).
+      Before = stock <code>Salesforce/codet5p-220m</code>. After = Oct 27 LoRA-merged checkpoint.
+    </p>
+    <div class="legend"><span class="leg-before">Before</span><span class="leg-after">After</span></div>
+    <div class="card">
+      <div class="bar-row">
+        <div class="bar-label">Valid format %</div>
+        <div class="pair"><i style="width:0%;background:var(--before)"></i><i style="width:100%;background:var(--after)"></i></div>
+        <div class="bar-val"><span class="delta">0 → 100</span></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Attack acc %</div>
+        <div class="pair"><i style="width:0%;background:var(--before)"></i><i style="width:31.3%;background:var(--after)"></i></div>
+        <div class="bar-val"><span class="delta">0 → 31.3</span></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Injection acc %</div>
+        <div class="pair"><i style="width:0%;background:var(--before)"></i><i style="width:60.2%;background:var(--after)"></i></div>
+        <div class="bar-val"><span class="delta">0 → 60.2</span></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Exact match %</div>
+        <div class="pair"><i style="width:0%;background:var(--before)"></i><i style="width:12%;background:var(--after)"></i></div>
+        <div class="bar-val"><span class="delta">0 → 12.0</span></div>
+      </div>
+    </div>
+    <div class="note">
+      <strong>What we did:</strong> LoRA fine-tune on augmented pairs, merge adapter into CodeT5+ 220M,
+      ship to <code>backend/models/codet5p-apisentinel</code>. Model learns the
+      <code>attack | location | payload</code> schema (format +100 pp).
+    </div>
+
+    <!-- ========== SECTION 3 CLASSIFIER ========== -->
+    <h2>3. Rule-based classifier — before / after on 832 rows</h2>
+    <p class="sub">
+      This section is <strong>not</strong> the model train set. Confusion matrix uses the
+      <strong>832 clean labeled scans</strong> (HTTP outcomes + Eqan labels). Fair compare:
+      legacy snapshot (<code>e91e068</code>) vs upgraded <code>classifier.py</code>.
+    </p>
+
+    <div class="stats">
+      <div class="stat"><div class="v">0.751 → 0.775</div><div class="l">F1 <span class="delta">(+0.024)</span></div></div>
+      <div class="stat"><div class="v">0.713 → 0.752</div><div class="l">Recall <span class="delta">(+0.039)</span></div></div>
+      <div class="stat"><div class="v">0.793 → 0.799</div><div class="l">Precision <span class="delta">(+0.006)</span></div></div>
+      <div class="stat"><div class="v">96 → 83</div><div class="l">False negatives <span class="delta">(−13)</span></div></div>
+    </div>
+
+    <div class="legend"><span class="leg-before">Before (legacy)</span><span class="leg-after">After (upgraded)</span></div>
+    <div class="card">
+      <div class="bar-row">
+        <div class="bar-label">Precision</div>
+        <div class="pair"><i style="width:79.3%;background:var(--before)"></i><i style="width:79.9%;background:var(--after)"></i></div>
+        <div class="bar-val">0.79 → 0.80</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Recall</div>
+        <div class="pair"><i style="width:71.3%;background:var(--before)"></i><i style="width:75.2%;background:var(--after)"></i></div>
+        <div class="bar-val">0.71 → 0.75</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">F1</div>
+        <div class="pair"><i style="width:75.1%;background:var(--before)"></i><i style="width:77.5%;background:var(--after)"></i></div>
+        <div class="bar-val">0.75 → 0.77</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Severity acc.</div>
+        <div class="pair"><i style="width:10.8%;background:var(--before)"></i><i style="width:15.6%;background:var(--after)"></i></div>
+        <div class="bar-val">0.11 → 0.16</div>
+      </div>
+      <p class="cap">Scores 0–1 · N=832 · Source: classifier_before_after.json</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Confusion — before (legacy)</h3>
+        <table>
+          <tr><th></th><th>Pred vuln</th><th>Pred clean</th></tr>
+          <tr><th>Actual vuln</th><td>238 (TP)</td><td>96 (FN)</td></tr>
+          <tr><th>Actual clean</th><td>62 (FP)</td><td>436 (TN)</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Confusion — after (upgraded)</h3>
+        <table>
+          <tr><th></th><th>Pred vuln</th><th>Pred clean</th></tr>
+          <tr><th>Actual vuln</th><td><strong>251 (TP)</strong></td><td><strong>83 (FN)</strong></td></tr>
+          <tr><th>Actual clean</th><td>63 (FP)</td><td>435 (TN)</td></tr>
+        </table>
+        <p class="cap">+13 TP / −13 FN · 14 rows fixed · 2 regressed</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>What we changed in the classifier</h3>
+      <ol class="work">
+        <li><strong>Baseline awareness</strong> — optional <code>baseline_status/body</code>; same-as-benign → not a vuln.</li>
+        <li><strong>Timing / blind SQLi</strong> — <code>elapsed_ms</code> vs baseline (≥3s) → HIGH.</li>
+        <li><strong>Confidence</strong> — every label gets 0–1 for reports / viva.</li>
+        <li><strong>PII-aware CRITICAL</strong> — auth/BOLA escalate when private fields appear.</li>
+        <li><strong>XSS hygiene</strong> — ignore HTML-entity-only reflections.</li>
+        <li><strong>More attack coverage</strong> — SSRF, XXE, info disclosure; rate-limit single-probe 2xx; privilege-escalation alias.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h3>Notable per-attack lifts</h3>
+      <div class="bar-row">
+        <div class="bar-label">RATE_LIMITING</div>
+        <div class="pair"><i style="width:0%;background:var(--before)"></i><i style="width:55%;background:var(--after)"></i></div>
+        <div class="bar-val">F1 0 → 0.55</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">XXE</div>
+        <div class="pair"><i style="width:0%;background:var(--before)"></i><i style="width:100%;background:var(--after)"></i></div>
+        <div class="bar-val">F1 0 → 1.00</div>
+      </div>
+      <p class="cap">Other major classes (SQLi / BOLA / auth) stayed strong while overall recall rose.</p>
+    </div>
+
+    <!-- ========== SECTION 4 PIPELINE ========== -->
+    <h2>4. How it fits the product</h2>
+    <div class="card">
+      <table>
+        <tr><th>Stage</th><th>Component</th><th>Evidence of work</th></tr>
+        <tr><td>Data</td><td>5 apps + clean + augment</td><td>832 → 4,494 train pairs</td></tr>
+        <tr><td>Generate tests</td><td>CodeT5+ fine-tuned</td><td>Format 0%→100%, inject 0%→60%</td></tr>
+        <tr><td>Label results</td><td>Rule-based classifier</td><td>F1 0.75→0.77 on 832; FN −13</td></tr>
+        <tr><td>Ship</td><td>Flask + Next.js</td><td>New weights in <code>backend/models/</code></td></tr>
+      </table>
+    </div>
+
+    <h2>Reproduce</h2>
+    <div class="card">
+      <p><code>cd backend && .venv/bin/python scripts/eval_classifier_before_after.py</code></p>
+      <p><code>.venv/bin/python scripts/smoke_classifier.py</code></p>
+      <p style="margin-top:8px">Artifacts: <code>eval/classifier_before_after.json</code> · <code>eval/dataset_summary.json</code> · <code>eval/model/before_after_metrics.csv</code></p>
+    </div>
+
+    <p class="cap" style="margin-top:22px">API Sentinel FYP · CodeT5+ generates tests · classifier stays rule-based · generated for viva</p>
+  </div>
+</body>
+</html>

@@ -1,69 +1,100 @@
-# Classifier evaluation (FYP)
+# Evaluation — dataset, CodeT5+, classifier
 
-Offline metrics for the **rule-based** vulnerability classifier
-([`app/services/classifier.py`](../app/services/classifier.py)).
+**Agent sync (read first):**  
+`~/Projects/fydp_training_dataset/md-files/HANDOFF-to-api-sentinel-agent.md`
 
-## Locked metrics (thesis / viva)
-
-| Role | Metric | Definition |
-|------|--------|------------|
-| **Primary** | Binary **F1** | On `is_vulnerability` (true/false) vs ground truth. Also report Precision, Recall, and TP/FP/TN/FN. |
-| **Secondary** | **Severity accuracy** | Exact match of `severity` (CRITICAL/HIGH/MEDIUM/LOW/INFO) on rows where **ground-truth** `is_vulnerability` is true. |
-
-Dataset for scoring: **VAmPI** labeled seed ([`vampi_labels.csv`](vampi_labels.csv)) — vulnerable-mode positives and secure-mode (or rejected) negatives. Juice Shop can be appended later with the same CSV schema.
-
-Regression floor: **F1 ≥ 0.70** on the committed seed (harness exits non-zero below that).
-
-Latest local run is written to [`last_metrics.json`](last_metrics.json).
-
-## Labeling rules (align with project-idea.md)
-
-| Severity | When |
-|----------|------|
-| CRITICAL | Auth bypass returning private data; BOLA exposing another user’s PII; privilege escalation (`admin`/`role`) |
-| HIGH | Confirmed SQLi/NoSQLi/command injection (error leak or strong timing/baseline delta); clear LFI file contents |
-| MEDIUM | XSS reflected unescaped; SSTI evaluated; injection 500 without explicit DB marker; soft baseline deltas |
-| LOW | Inconclusive (empty 500, weak signals) |
-| INFO | Expected rejection (401/403/404/400/422) or non-vuln public responses — use with `is_vulnerability=false` |
-
-**Negatives (secure mode / false positives):** Prefer rows where the payload is rejected or the response matches a benign baseline. Bare HTTP 200 without DB error, timing, PII, or baseline delta should be labeled **false / INFO**.
-
-## Reproduce
-
-From `backend/` (no live VAmPI required for the seed score):
-
-```bash
-.venv/bin/python scripts/eval_classifier.py
-.venv/bin/python scripts/eval_classifier.py --verbose
-.venv/bin/python scripts/smoke_classifier.py
+```
+SYNC: clean=832 train=4494 val=83 model=Oct27-SHA model_eval=100/31.3/60.2/12.0 classifier_n=832
 ```
 
-Optional — refresh raw HTTP rows from a running VAmPI (then merge/label into `vampi_labels.csv`):
+**Primary FYP story (thesis / viva):** multi-app cleaned data + fine-tuned
+**CodeT5+** test-case generator + classifier CM on **832** clean labels.
+
+**Secondary:** `classifier_smoke_seed.csv` (**60** rows) — unit-test / smoke
+only. Never cite as FYP dataset or primary CM.
+
+Canonical training repo: `~/Projects/fydp_training_dataset`  
+App weights: `backend/models/codet5p-apisentinel` (copied from train; do not retrain here).
+
+**Do not:** run classifier CM on `train.jsonl` · treat smoke 60 as thesis · retrain CodeT5+ in this repo.
+
+---
+
+## 1. Real dataset (CodeT5+ training)
+
+| Stage | Rows / pairs | File |
+|-------|----------------|------|
+| Raw combined | **1,226** | training repo `data/combine_raw.csv` |
+| Cleaned | **832** | [`dataset_clean.csv`](dataset_clean.csv) |
+| Train (real) | **749** | training repo `data/train_real.jsonl` |
+| Train (**augmented**) | **4,494** | training repo `data/train.jsonl` |
+| Val (real only) | **83** | training repo `data/val.jsonl` |
+
+**Sources in clean data:** JuiceShop 381 · VAmPI 205 · Crapi 95 · Vapi 90 · DVR 61  
+
+**Modes:** secure 498 · vulnerable 334  
+
+**Augmentation (applied):** path surface variants, prompt paraphrases, payload
+swaps within the same attack type (`augment_pairs.py`, ~6×). Validation is
+**not** augmented.
+
+Summary JSON: [`dataset_summary.json`](dataset_summary.json)  
+Cleaning log: [`cleaning_report.txt`](cleaning_report.txt)
+
+---
+
+## 2. CodeT5+ metrics (primary model eval)
+
+Copied from the training repo `results/`:
+
+| Variant | Valid format % | Attack % | Injection % | Exact match % |
+|---------|----------------|----------|-------------|---------------|
+| Before (`Salesforce/codet5p-220m`) | 0.0 | 0.0 | 0.0 | 0.0 |
+| After (`models/codet5p-apisentinel`) | **100.0** | **31.3** | **60.2** | **12.0** |
+
+Files: [`model/before_after_metrics.csv`](model/before_after_metrics.csv),
+[`model/comparison_metrics.csv`](model/comparison_metrics.csv),
+[`model/before_after_examples.json`](model/before_after_examples.json)
+
+Reproduce in the training repo:
 
 ```bash
-# Vulnerable mode (default :5001)
-.venv/bin/python scripts/collect_vampi_eval.py --out eval/vampi_raw.csv
-
-# Vuln + secure
-.venv/bin/python scripts/collect_vampi_eval.py \
-  --vuln-url http://localhost:5001 \
-  --secure-url http://localhost:5002 \
-  --out eval/vampi_raw.csv
+cd ~/Projects/fydp_training_dataset
+python scripts/evaluate_before_after.py
 ```
 
-## CSV columns
+Task the model is scored on: generate  
+`attack: … | location: … | payload: …` from method + path + risk.
 
-Haris-style collection + Eqan labels (seed file includes both):
+---
 
-`ID, API_Source, Endpoint, Method, Attack_Type, Payload, status_code, response_body, Mode`
+## 3. Classifier before/after — **primary CM on 832 only**
 
-plus optional runner context: `baseline_status, baseline_body, elapsed_ms, baseline_elapsed_ms, error`
+Fair compare: legacy snapshot [`legacy_classifier_snapshot.py`](legacy_classifier_snapshot.py)
+(git `e91e068`) vs current `app/services/classifier.py` on
+[`dataset_clean.csv`](dataset_clean.csv) (**same 832 as train repo**).
 
-and labels: `is_vulnerability, severity, reason`
+**Primary metrics file:** [`classifier_before_after.json`](classifier_before_after.json) (`n=832`).
 
-## Classifier signals used in eval
+| | Before | After | Δ |
+|--|--------|-------|---|
+| F1 | 0.7508 | **0.7747** | **+0.0239** |
+| Recall | 0.7126 | **0.7515** | **+0.0389** |
+| Precision | 0.7933 | 0.7994 | +0.0061 |
+| FN | 96 | **83** | **−13** |
+| TP | 238 | **251** | **+13** |
 
-- Status + body leak markers  
-- Optional **baseline** comparison (`baseline_status` / `baseline_body`)  
-- Optional **timing** (`elapsed_ms` vs `baseline_elapsed_ms`, ≥ 3000 ms delta)  
-- **confidence** (0–1) on every label for report narrative — does not change the binary metric  
+```bash
+cd backend
+.venv/bin/python scripts/eval_classifier_before_after.py   # → n must be 832
+.venv/bin/python scripts/smoke_classifier.py               # smoke only
+```
+
+Also writes [`classifier_before_after_rows.csv`](classifier_before_after_rows.csv).
+
+---
+
+## 4. HTML report for slides / PDF
+
+Open [`fyp-metrics-report.html`](fyp-metrics-report.html) → Print → Save as PDF.
+Covers dataset + CodeT5+ + classifier confusion matrices.
