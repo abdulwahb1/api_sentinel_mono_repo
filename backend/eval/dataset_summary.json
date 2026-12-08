@@ -1,0 +1,59 @@
+{
+  "source_repo": "fydp_training_dataset",
+  "model_dir": "backend/models/codet5p-apisentinel",
+  "model_trained": "2026-10-27",
+  "dataset_clean_rows": 832,
+  "combine_raw_rows": 1226,
+  "train_real_pairs": 749,
+  "train_augmented_pairs": 4494,
+  "val_real_pairs": 83,
+  "augmentation": "path variants, prompt paraphrases, payload swaps (augment_pairs.py, ~6x)",
+  "api_sources": {
+    "JuiceShop": 381,
+    "VAmPI": 205,
+    "Vapi": 90,
+    "Crapi": 95,
+    "DVR": 61
+  },
+  "modes": {
+    "secure": 498,
+    "vulnerable": 334
+  },
+  "is_vulnerability": {
+    "no": 498,
+    "yes": 334
+  },
+  "attack_types": {
+    "SQL_INJECTION": 232,
+    "BROKEN_AUTH": 169,
+    "BOLA": 128,
+    "XSS": 100,
+    "MASS_ASSIGNMENT": 80,
+    "INVALID_INPUT": 60,
+    "RATE_LIMIT": 29,
+    "SSRF": 8,
+    "COMMAND_INJECTION": 7,
+    "INFORMATION_DISCLOSURE": 5,
+    "LFI": 4,
+    "NOSQL_INJECTION": 3,
+    "SSTI": 3,
+    "XXE": 2,
+    "PRIVILEGE_ESCALATION": 2
+  },
+  "codet5p_before_after": {
+    "val_n": 83,
+    "before": {
+      "parse_rate_pct": 0.0,
+      "attack_acc_pct": 0.0,
+      "injection_acc_pct": 0.0,
+      "exact_match_pct": 0.0
+    },
+    "after": {
+      "parse_rate_pct": 100.0,
+      "attack_acc_pct": 31.33,
+      "injection_acc_pct": 60.24,
+      "exact_match_pct": 12.05
+    }
+  },
+  "note": "Primary FYP dataset/model metrics live here. vampi_labels.csv (60 rows) is ONLY a classifier smoke seed, not the training set."
+}

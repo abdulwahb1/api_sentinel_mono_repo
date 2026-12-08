@@ -1,0 +1,6 @@
+Input rows: 1226 | Output rows: 832
+Dropped 4 rows where Mode/status_code == ERROR (timeouts).
+Dropped 236 rows with empty payload.
+Collapsed 47 'Maybe' rows -> 'No' (conservative binary mapping).
+Dropped 154 exact duplicates on ['Endpoint', 'Method', 'Attack_Type', 'Injection_Point', 'Payload'].
+Source file: data/combine_raw.csv

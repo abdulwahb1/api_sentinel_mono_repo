@@ -1,0 +1,3 @@
+variant,model_path,n_samples,parse_rate_pct,attack_acc_pct,injection_acc_pct,exact_match_pct,source,note
+before_pretrained,Salesforce/codet5p-220m,83,0.0,0.0,0.0,0.0,,
+after_finetuned,models/codet5p-apisentinel,83,100.0,31.325301204819276,60.24096385542169,12.048192771084338,,

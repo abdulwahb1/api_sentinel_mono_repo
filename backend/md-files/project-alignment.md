@@ -57,7 +57,11 @@ We handle the project explanation **one topic at a time** in chat. This file onl
 3. Scan target (who supplies base URL) when scan route is built.
 4. Docker run details when execution milestone starts (Abdul owns executor).
 5. API JSON shapes for upload / scan / report (freeze when frontend wires in).
-6. ~~Evaluation story for thesis / viva~~ — **locked**: primary = binary **F1** on `is_vulnerability` (VAmPI labeled seed); secondary = **severity accuracy** on GT positives. See [`backend/eval/README.md`](../eval/README.md); run `scripts/eval_classifier.py`.
+6. ~~Evaluation story for thesis / viva~~ — **locked (corrected 2026-10-29)**:
+   - **Primary:** CodeT5+ test-case generation metrics on the multi-app dataset
+     (832 clean rows → 4,494 augmented train pairs; apps: JuiceShop, VAmPI, Crapi, Vapi, DVR).
+     Before/after on val: format 0→100%, attack 0→31.3%, injection 0→60.2%. See [`backend/eval/README.md`](../eval/README.md) and `fyp-metrics-report.html`.
+   - **Secondary / smoke only:** rule-based classifier F1 on `classifier_smoke_seed.csv` (60 rows) — **not** the FYP dataset size.
 
 When you open a Cursor chat, say something like: “Topic 1 only” or “Parser scope only” — we ignore the rest until you say otherwise.
 
@@ -133,3 +137,4 @@ When you open a Cursor chat, say something like: “Topic 1 only” or “Parser
 | 2026-04-12 | Locked parser v1 (Swagger 2.0, fields, rules); upload JSON + generic error; FYP scope note; DB = Postgres/jsonb, skip Mongo; Docker executor = Abdul; noted `raw` vs policy mismatch |
 | 2026-04-12 | Removed `raw` from uploads: migration `003` + upload insert |
 | 2026-10-23 | Locked classifier eval metrics: binary F1 primary + severity accuracy secondary; seed in `eval/vampi_labels.csv` |
+| 2026-10-29 | Corrected eval story: primary = CodeT5+ on 832/4494 multi-app dataset; demoted 60-row CSV to classifier smoke; synced Oct-27 model weights into `backend/models/` |

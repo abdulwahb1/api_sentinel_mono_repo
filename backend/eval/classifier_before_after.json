@@ -1,0 +1,333 @@
+{
+  "csv": "/Users/abdulwahab/Projects/api_sentinel/backend/eval/dataset_clean.csv",
+  "n": 832,
+  "api_sources": {
+    "JuiceShop": 381,
+    "VAmPI": 205,
+    "Vapi": 90,
+    "Crapi": 95,
+    "DVR": 61
+  },
+  "gt_positives": 334,
+  "gt_negatives": 498,
+  "before": {
+    "n": 832,
+    "tp": 238,
+    "fp": 62,
+    "tn": 436,
+    "fn": 96,
+    "precision": 0.7933,
+    "recall": 0.7126,
+    "f1": 0.7508,
+    "severity_accuracy": 0.1078,
+    "severity_correct": 36,
+    "severity_total_gt_positives": 334
+  },
+  "after": {
+    "n": 832,
+    "tp": 251,
+    "fp": 63,
+    "tn": 435,
+    "fn": 83,
+    "precision": 0.7994,
+    "recall": 0.7515,
+    "f1": 0.7747,
+    "severity_accuracy": 0.1557,
+    "severity_correct": 52,
+    "severity_total_gt_positives": 334
+  },
+  "delta": {
+    "precision": 0.0061,
+    "recall": 0.0389,
+    "f1": 0.0239,
+    "severity_accuracy": 0.0479,
+    "fp": 1,
+    "fn": -13
+  },
+  "rows_fixed": 14,
+  "rows_regressed": 2,
+  "by_attack_before": {
+    "BOLA": {
+      "n": 128,
+      "tp": 44,
+      "fp": 6,
+      "fn": 0,
+      "precision": 0.88,
+      "recall": 1.0,
+      "f1": 0.9362
+    },
+    "BROKEN_AUTH": {
+      "n": 169,
+      "tp": 30,
+      "fp": 13,
+      "fn": 0,
+      "precision": 0.6977,
+      "recall": 1.0,
+      "f1": 0.8219
+    },
+    "COMMAND_INJECTION": {
+      "n": 7,
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "INFORMATION_DISCLOSURE": {
+      "n": 5,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "INVALID_ID": {
+      "n": 60,
+      "tp": 9,
+      "fp": 0,
+      "fn": 23,
+      "precision": 1.0,
+      "recall": 0.2812,
+      "f1": 0.439
+    },
+    "LFI": {
+      "n": 4,
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "MASS_ASSIGNMENT": {
+      "n": 80,
+      "tp": 31,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.8611,
+      "recall": 1.0,
+      "f1": 0.9254
+    },
+    "NOSQL_INJECTION": {
+      "n": 3,
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "PRIVILEGE_ESCALATION": {
+      "n": 2,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "RATE_LIMITING": {
+      "n": 29,
+      "tp": 0,
+      "fp": 0,
+      "fn": 29,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "SQL_INJECTION": {
+      "n": 232,
+      "tp": 115,
+      "fp": 17,
+      "fn": 1,
+      "precision": 0.8712,
+      "recall": 0.9914,
+      "f1": 0.9274
+    },
+    "SSRF": {
+      "n": 8,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "SSTI": {
+      "n": 3,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "XSS": {
+      "n": 100,
+      "tp": 9,
+      "fp": 9,
+      "fn": 41,
+      "precision": 0.5,
+      "recall": 0.18,
+      "f1": 0.2647
+    },
+    "XXE": {
+      "n": 2,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "by_attack_after": {
+    "BOLA": {
+      "n": 128,
+      "tp": 44,
+      "fp": 6,
+      "fn": 0,
+      "precision": 0.88,
+      "recall": 1.0,
+      "f1": 0.9362
+    },
+    "BROKEN_AUTH": {
+      "n": 169,
+      "tp": 30,
+      "fp": 13,
+      "fn": 0,
+      "precision": 0.6977,
+      "recall": 1.0,
+      "f1": 0.8219
+    },
+    "COMMAND_INJECTION": {
+      "n": 7,
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "INFORMATION_DISCLOSURE": {
+      "n": 5,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "INVALID_ID": {
+      "n": 60,
+      "tp": 9,
+      "fp": 0,
+      "fn": 23,
+      "precision": 1.0,
+      "recall": 0.2812,
+      "f1": 0.439
+    },
+    "LFI": {
+      "n": 4,
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "MASS_ASSIGNMENT": {
+      "n": 80,
+      "tp": 31,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.8611,
+      "recall": 1.0,
+      "f1": 0.9254
+    },
+    "NOSQL_INJECTION": {
+      "n": 3,
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "PRIVILEGE_ESCALATION": {
+      "n": 2,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "RATE_LIMITING": {
+      "n": 29,
+      "tp": 11,
+      "fp": 0,
+      "fn": 18,
+      "precision": 1.0,
+      "recall": 0.3793,
+      "f1": 0.55
+    },
+    "SQL_INJECTION": {
+      "n": 232,
+      "tp": 115,
+      "fp": 17,
+      "fn": 1,
+      "precision": 0.8712,
+      "recall": 0.9914,
+      "f1": 0.9274
+    },
+    "SSRF": {
+      "n": 8,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "SSTI": {
+      "n": 3,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "XSS": {
+      "n": 100,
+      "tp": 9,
+      "fp": 9,
+      "fn": 41,
+      "precision": 0.5,
+      "recall": 0.18,
+      "f1": 0.2647
+    },
+    "XXE": {
+      "n": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "legacy_snapshot": "eval/legacy_classifier_snapshot.py (git e91e068)",
+  "upgrades": [
+    "Baseline-aware classification (optional baseline_status/body)",
+    "Time-based SQLi / command injection via elapsed_ms vs baseline",
+    "Confidence score (0\u20131) on every label",
+    "PII/privilege-aware CRITICAL escalation for auth/BOLA",
+    "Tighter XSS (ignore HTML-entity-only reflections)",
+    "Extra attack types: SSRF, XXE, information disclosure, privilege escalation alias",
+    "Rate-limit single-probe 2xx \u2192 MEDIUM when burst_stats absent"
+  ]
+}

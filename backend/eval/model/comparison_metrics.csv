@@ -1,0 +1,5 @@
+model_key,display_name,model_id,architecture,thesis_role,train_duration_sec,model_size_mb,n_samples,parse_rate_pct,attack_acc_pct,injection_acc_pct,exact_match_pct
+codet5p,CodeT5+,Salesforce/codet5p-220m,seq2seq,Primary — code-specialized seq2seq (selected),192.7,853.24,66,100.0,30.3,56.1,16.7
+codet5,CodeT5,Salesforce/codet5-small,seq2seq,Baseline — smaller code seq2seq from same family,98.0,233.76,66,100.0,19.7,19.7,18.2
+unixcoder,UniXcoder,microsoft/unixcoder-base,encoder_decoder,Baseline — Microsoft code understanding (encoder–decoder),240.2,1070.67,66,72.7,27.3,22.7,3.0
+
